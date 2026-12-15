@@ -1,7 +1,9 @@
 # Darian
 
-Darian converts English text to speech on a CPU. All three models operate offline.
-The output is a 24 kHz mono WAV file.
+Darian Pico generated **30 minutes of speech in 5.13 seconds** on one AMD EPYC 9V74 thread.
+Peak memory use in the [CPU test](#cpu-test) was 1.88 MiB.
+
+All three models convert English text to 24 kHz mono speech.
 
 | Model | Parameters | Voice weights | Pronunciation |
 | --- | ---: | --- | --- |
@@ -65,6 +67,29 @@ You can use the program without Python.
    ```
 
 The `realtime_x` column gives the seconds of speech per second of processing.
+
+## CPU test
+
+Pico generated 1,805.49 seconds of speech from 720 Harvard sentences.
+The mean synthesis time for six runs was 5.13 seconds per run.
+This gives **352 seconds of speech per second of processing**.
+
+The test used one thread on Linux with GCC 14.2 and AVX-512.
+Each run started with one warm-up sentence.
+The timer excluded the warm-up, program start, file output and playback.
+
+To use the same compiler options on a CPU that supports x86-64-v4, run this command.
+
+```sh
+CXXFLAGS="-march=x86-64-v4 -mprefer-vector-width=512" python -m darian.native pico pico-v4
+```
+
+To measure synthesis time, put one sentence on each line of `sentences.txt`.
+The first output row after the column names is the warm-up.
+
+```sh
+{ head -n 1 sentences.txt && cat sentences.txt; } | ./pico-v4 --bench
+```
 
 ## Training
 

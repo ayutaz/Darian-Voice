@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "darian"
 version = "0.1.0"
-description = "Offline English text-to-speech models for CPUs"
+description = "24 kHz English text-to-speech models for CPUs, from 93,087 to 756,399 parameters"
 authors = [{name = "Austin Way"}]
 readme = "README.md"
 license = "MIT"

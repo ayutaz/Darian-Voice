@@ -1,0 +1,76 @@
+# Darian
+
+Darian converts English text to speech on a CPU. All three models operate offline.
+The output is a 24 kHz mono WAV file.
+
+| Model | Parameters | Voice weights | Pronunciation |
+| --- | ---: | --- | --- |
+| Pico | 93,087 | [pico.bin](darian/weights/pico.bin) | [compact.lex](darian/weights/compact.lex) |
+| Nano | 161,543 | [nano.bin](darian/weights/nano.bin) | [english.lex](darian/weights/english.lex) |
+| Clear | 756,399 | [clear.bin](darian/weights/clear.bin) | [english.lex](darian/weights/english.lex) |
+
+Each total includes 31,580 parameters for pronunciation.
+
+## Make a speech file
+
+Use Python 3.10 or later. The repository includes all the weights.
+These commands use a Linux or macOS shell.
+
+1. Get the repository.
+
+   ```sh
+   git clone https://github.com/AustinAWay/Darian-Voice.git
+   cd Darian-Voice
+   ```
+
+2. Install Darian in a virtual environment.
+
+   ```sh
+   python -m venv .venv
+   . .venv/bin/activate
+   python -m pip install .
+   ```
+
+3. Make a new WAV file.
+
+   ```sh
+   python -m darian pico "The light is on." speech.wav
+   ```
+
+To select a different voice, replace `pico` with `nano` or `clear`.
+Use a new file name for each test.
+
+## Make a program for your CPU
+
+Use Linux or macOS with a C++17 compiler.
+The program contains the weights and the dictionary.
+You can use the program without Python.
+
+1. Compile the program.
+
+   ```sh
+   python -m darian.native pico pico
+   ```
+
+2. Make a speech file.
+
+   ```sh
+   ./pico -o sample.wav -- "The light is on."
+   ```
+
+3. Measure the time for speech synthesis.
+
+   ```sh
+   ./pico --bench -- "The light is on."
+   ```
+
+The `realtime_x` column gives the seconds of speech per second of processing.
+
+## Training
+
+See the [training procedure](TRAINING.md) for the model settings and the export commands.
+
+## License
+
+The [MIT license](LICENSE) applies to the code and the model weights.
+The [CMUdict license](darian/weights/CMUDICT-LICENSE) applies to the dictionary entries.

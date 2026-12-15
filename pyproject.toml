@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "darian"
+version = "0.1.0"
+description = "Offline English text-to-speech models for CPUs"
+authors = [{name = "Austin Way"}]
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "darian/weights/CMUDICT-LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["numpy", "torch>=2.4", "soundfile"]
+
+[project.optional-dependencies]
+train = ["scipy", "pyworld>=0.3.5", "rapidfuzz", "setuptools<81"]
+listen = ["scipy", "pyloudnorm"]
+
+[tool.ruff]
+line-length = 104
+
+[tool.ruff.lint]
+ignore = ["SIM905"]
+
+[tool.setuptools]
+packages = ["darian"]
+
+[tool.setuptools.package-data]
+darian = ["*.mjs", "*.cpp", "*.h", "*.cc", "*.html", "weights/*.bin", "weights/*.lex", "weights/CMUDICT-LICENSE"]

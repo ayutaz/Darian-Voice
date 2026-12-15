@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice comparison</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f5f0;--card:white;--line:#c1d0c9;--ink:#1b2728;--accent:#196252;--muted:#52615f}
+@media(prefers-color-scheme:dark){:root{--bg:#111a19;--card:#1c2927;--ink:#f5f7f3;--muted:#b3c7c1;--line:#57756c;--accent:#c6f58c}}
+*{box-sizing:border-box}
+body{font:1rem/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg);margin:0}
+main{max-width:43rem;padding:clamp(1rem,7vh,5rem) clamp(.75rem,4vw,2rem);margin:auto}
+header,nav{display:flex;gap:.75rem 1.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{margin:0 .5rem .5rem;font-size:.95rem}
+progress{accent-color:var(--accent);width:100%;height:.65rem;display:block}
+section{padding:clamp(1rem,5vw,2rem);border-radius:1.625rem;margin-top:1.75rem;background:var(--card);box-shadow:0 12px 48px #122c2a09}
+h1{font-size:clamp(1.75rem,4vw,2rem);letter-spacing:-.035em;line-height:1.18;margin:.25rem 0 1rem;font-weight:650;overflow-wrap:anywhere}
+p,small,output{color:var(--muted)}
+small{font-size:.9rem;display:block;margin:1rem .5rem}
+button,a,summary{font:inherit;cursor:pointer;min-height:2.75rem;color:var(--accent)}
+button,a{display:flex;gap:.75rem;align-items:center;justify-content:center;padding:.65rem 1rem;border-radius:2rem;font-weight:600;text-decoration:none;background:var(--card);border:1px solid var(--accent)}
+button:not(:disabled):hover,a:hover{box-shadow:inset 0 0 0 2px currentColor}
+button:disabled{color:var(--muted);border-color:var(--line);cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.listen{background:#122c2a;color:#c6f58c;min-height:4rem;font-size:1.25rem;border-color:#82a298}
+nav{gap:.75rem}
+nav>*{flex:auto}
+#players{margin:1.75rem 0 1rem}
+output{display:block;font-size:.9375rem}
+#vote{padding-top:1.5rem;margin-top:1.5rem;border-top:1px solid var(--line)}
+summary{padding:.75rem 0}details{margin:1.5rem 0}
+details p{line-height:1.6;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+<main>
+<header><b>Voice comparison</b><span id="count"></span></header>
+<progress aria-label="Completed comparisons" value="0"></progress>
+<section id="trial">
+<h1 id="question" tabindex="-1"></h1>
+<p id="message"></p>
+<nav id="players" aria-label="Recordings"><button class="listen" id="a">Play A</button><button class="listen" id="b">Play B</button></nav>
+<output id="state" role="status"></output>
+<nav id="vote" aria-label="Your answer"><button>Choose A</button><button>Choose B</button><button>No preference</button></nav>
+</section>
+<section id="result" hidden>
+<h1 id="done" tabindex="-1">Your results</h1><div id="summary"></div>
+<details><summary>Reveal each pair</summary><div id="answers"></div></details>
+<a id="save" download="voice-votes.json">Save results</a>
+</section>
+<small>Use headphones if you can. Your answers stay on this device.</small>
+</main>
+<script>
+const rows={{DATA}}
+const $=id=>document.getElementById(id)
+const buttons=[$("a"),$("b")],choices=[...$("vote").children],bar=document.querySelector("progress")
+const answers=[],card=$("trial")
+const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]
+function shuffle(a){
+    for(let i=a.length-1;i>0;i--){
+        let k=random()%(i+1)
+        ;[a[k],a[i]]=[a[i],a[k]]
+    }
+    return a
+}
+const letters=["A","B"]
+const outcomes=new Map()
+for(const trial of rows){
+    const key=trial.kind
+    if(!outcomes.has(key))outcomes.set(key,[])
+    outcomes.get(key).push(trial)
+}
+for(const group of outcomes.values()){
+    const r=random()%2
+    shuffle(group).forEach((row,i)=>{if((i+r)%2)row.pair.reverse()})
+}
+rows.splice(0,rows.length,...[...outcomes.values()].flat())
+bar.max=rows.length
+let heard,active
+function status(){
+    const n=heard.size
+    choices.forEach(b=>b.disabled=n!==2)
+    $("state").textContent=n===2?"Choose below or replay a clip.":n?("Listen to "+(heard.has(0)?"B":"A")+" to vote."):"Listen to both clips to vote."
+    for(let i=0;i<2;i++)buttons[i].textContent=(active===i?"Pause ":heard.has(i)?"Replay ":"Play ")+letters[i]
+}
+function next(){
+    const n=answers.length
+    bar.value=n
+    if(n===rows.length){finish();return}
+    const r=rows[n],human=r.kind==="human"
+    $("count").textContent=(n+1)+" of "+rows.length
+    $("question").textContent=human?"Which is the human recording?":"Which sounds more natural?"
+    $("message").textContent=human?"One clip is a recording of a person. The other is generated. Make your best guess.":"Both clips read the same line. Listen for natural timing, tone and clear words."
+    choices[2].hidden=human
+    const audio=r.pair.map(p=>new Audio("data:audio/wav;base64,"+p[1]))
+    heard=new Set()
+    active=-1
+    function stop(){if(active!==-1)audio[active].pause();active=-1}
+    audio.forEach((a,i)=>{
+        buttons[i].onclick=()=>{
+            const paused=active===i
+            stop()
+            if(!paused){
+                active=i
+                a.play().catch(e=>{if(e.name!=="AbortError"&&answers.length===n&&active===i){stop();status();$("state").textContent="Playback failed. Try a different browser."}})
+            }
+            status()
+        }
+        a.onended=()=>{if(answers.length===n){heard.add(i);if(active===i)active=-1;status()}}
+    })
+    choices.forEach((b,i)=>b.onclick=()=>{
+        if(heard.size!==2||n!==answers.length||i===2&&human)return
+        stop()
+        answers.push({id:r.id,kind:r.kind,order:r.pair.map(p=>p[0]),choice:letters[i]??"tie",selected:r.pair[i]?.[0]??"tie"})
+        next()
+    })
+    status()
+    if(n)$("question").focus()
+}
+function finish(){
+    card.hidden=true
+    $("result").hidden=false
+    $("count").textContent="Complete"
+    function line(parent,text){
+        const p=document.createElement("p")
+        p.textContent=text
+        $(parent).append(p)
+    }
+    for(const [kind,group] of outcomes){
+        const votes=answers.filter(r=>r.kind===kind)
+        if(kind==="human"){
+            const hits=votes.filter(v=>v.selected==="Human").length
+            line("summary","You identified the human recording in "+hits+" of "+votes.length+" pairs.")
+        }else{
+            const names=[...group[0].pair.map(q=>q[0]),"tie"]
+            line("summary",names.map(name=>(name==="tie"?"No preference":name)+" · "+votes.filter(v=>v.selected===name).length).join("   /   "))
+        }
+    }
+    line("summary","These are your choices in this session. A larger listening study is needed to estimate how others would respond.")
+    answers.forEach((v,i)=>line("answers",(i+1)+". "+rows[i].text+"   A · "+v.order[0]+"   B · "+v.order[1]+"   Your pick · "+v.choice))
+    $("save").href=URL.createObjectURL(new Blob([JSON.stringify(answers,null,2)],{type:"application/json"}))
+    $("done").focus()
+}
+next()
+</script>
+</html>

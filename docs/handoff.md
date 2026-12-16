@@ -26,7 +26,7 @@ CUDA 学習・JSUT の前処理・本学習・音質は未確認。日本語の�
 
 ## 次にすること（利用者）
 
-1. vast.ai でインスタンスを借りる（RTX 3090/4090 1 台、8 コア以上、RAM 16 GB 以上、ディスク 60 GB 以上。[vast-ai.md](vast-ai.md)）。
+1. vast.ai でインスタンスを借りる（RTX 3090/4090 1 台、8 コア以上、RAM 16 GB 以上、ディスク 40 GB 以上（ASR モデルも置くなら 50 GB）。[vast-ai.md](vast-ai.md)）。
 2. `cp .env.example .env` し、`VAST_HOST`、`VAST_PORT`、`VAST_SSH_KEY`、`VAST_HOURLY_COST_USD` を記入する。
 3. Claude Code に「vast.ai の準備ができた」と伝える。
 

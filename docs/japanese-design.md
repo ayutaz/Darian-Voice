@@ -297,6 +297,8 @@ for n in range(N):
 | aligner の認識ラベル | 日本語は `id - 16`（1-40）。出力 60 クラス、CTC の blank は 0（`F.ctc_loss` の既定） | `darian/train_aligner.py:15-17, 42, 106-108` |
 | 境界の調整 | 76 語彙の one-hot、`>= 17` | `darian/boundaries.py:22-30, 52, 105` |
 | 調音の損失 | `<= 22` 破裂音、`< 43` 子音 | `darian/dynamics.py:46-48` |
+
+注意: `darian/dynamics.py:48` は英語の R（ID 36）を子音から外す。日本語の ID 36 は `ry` なので、`--articulation` を使う段（`nano.yaml` の `nr`）では `ry` だけが子音として重み付けされない。`ry` は JSUT でもまれで影響は小さいと見ているが、英語の出力を変えないため今は直していない（直すなら言語ごとの除外 ID をバッチに持たせる）。
 | C++ / JS エンジンの範囲検査 | 英語の辞書コード（`q % 80 >= 76` を拒否） | `darian/native.py:34` |
 
 - 英語の aligner は音を 13 組まとめてから `-16` する（例：41→20、42→19。`train_aligner.py:18-33`）。日本語はまとめない。

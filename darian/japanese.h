@@ -206,14 +206,6 @@ struct Utterance{
 
     int level(const Phrase& p,int m)const{return m>=0&&m<p.morae?high[p.high+m]:0;}
 
-    // Python compares accent phrases with == (dict equality) in group.index(p).
-    bool same(const Phrase& a,const Phrase& b)const{
-        if(a.morae!=b.morae||a.marks!=b.marks||a.sentence!=b.sentence||a.group!=b.group)return false;
-        for(int j=0;j<a.marks;j++)
-            if(kind[a.mark+j]!=kind[b.mark+j]||at[a.mark+j]!=at[b.mark+j])return false;
-        return true;
-    }
-
     // Fill tokens[n], stress[n] and features[n*36] for feature set fset.
     int encode(int fset,int* tokens,int* stress,float* f)const{
         if(fset<PHONE||fset>FULL)return BAD_FSET;
@@ -261,7 +253,7 @@ struct Utterance{
                     final=r;
                 }
                 if(o.group!=p.group)continue;
-                if(place<0&&same(o,p))place=size;
+                if(r==q)place=size;
                 size++;
                 sum+=o.morae;
             }

@@ -37,7 +37,7 @@ MCD flavours
   amplitude, DCT-II scaled like an inverse DFT), coefficients 1..24.
   Cheap and directly tied to what the reader predicts, but not comparable with
   published MCD numbers.
-* ``method="world"``: WORLD (pyworld, harvest F0) CheapTrick spectral envelope,
+* ``method="world"``: WORLD (pyworld, DIO F0) CheapTrick spectral envelope,
   frequency-warped with an all-pass constant ``alpha=0.46`` and transformed to
   a real cepstrum, coefficients 1..24. Close to the classic definition but
   without SPTK's iterative ``mcep`` fit, so absolute values are only roughly
@@ -249,7 +249,9 @@ def _speech_mask(x, rate, n):
     return np.pad(m, (0, max(0, n - len(m))))[:n]
 
 
-def band_energy(x, rate: int = RATE, bands=BANDS_HZ, n_fft: int = 2048, speech_only: bool = False) -> dict:
+def band_energy(
+    x, rate: int = RATE, bands=BANDS_HZ, n_fft: int = 2048, speech_only: bool = False
+) -> dict:
     """Mean power per frequency band in dB, absolute and relative to total power.
 
     Power is averaged over all frames (or only speech frames when ``speech_only``).
@@ -310,34 +312,59 @@ def spectral_tilt(x, rate: int = RATE, fmin: float = 100.0, fmax: float = 8000.0
 
 
 def f0_track(
-    x, rate: int = RATE, method: str = "harvest", floor: float = F0_FLOOR, ceil: float = F0_CEIL
+    x, rate: int = RATE, method: str = "dio", floor: float = F0_FLOOR, ceil: float = F0_CEIL
 ) -> np.ndarray:
-    """F0 in Hz per hop-256 frame (0 = unvoiced), via pyworld harvest or dio+stonemask.
+    """F0 in Hz per hop-256 frame (0 = unvoiced).
 
-    Frame ``k`` is centred at sample ``k * 256`` (WORLD convention); Darian
-    feature frames are centred half a hop later, a 5.3 ms offset that does not
-    matter when both signals are analysed the same way.
+    Frame ``k`` is centred at sample ``k * 256 + 128``, exactly like Darian
+    feature frames (analysis runs at half-hop period and keeps odd frames, as in
+    ``darian.features.estimate_f0``).
+
+    * ``"dio"`` (default): DIO + StoneMask with the Darian settings (speed 3,
+      allowed_range 0.16, 2 channels/octave, voiced if 55 < F0 < 505 Hz). This is
+      the estimator the features were built with, and it is shift-invariant.
+    * ``"harvest"``: WORLD Harvest. More voicing, but on real speech it can jump
+      by an octave when the signal is merely shifted, so it inflates RMSE between
+      otherwise identical signals; use it only as a cross-check.
     """
     pw = _pyworld()
     a = np.ascontiguousarray(_finite(as_wave(x)))
-    fp = 1000.0 * HOP / rate
+    fp = 500.0 * HOP / rate
     if method == "harvest":
         f0, _ = pw.harvest(a, rate, f0_floor=floor, f0_ceil=ceil, frame_period=fp)
     elif method == "dio":
-        f0, t = pw.dio(a, rate, f0_floor=floor, f0_ceil=ceil, frame_period=fp)
+        f0, t = pw.dio(
+            a,
+            rate,
+            f0_floor=floor,
+            f0_ceil=ceil,
+            frame_period=fp,
+            speed=3,
+            allowed_range=0.16,
+            channels_in_octave=2.0,
+        )
         f0 = pw.stonemask(a, f0, t, rate)
     else:
         raise ValueError(method)
-    return f0[: max(1, len(a) // HOP)]
+    f0 = f0[1::2][: max(1, len(a) // HOP)].copy()
+    f0[(f0 <= 55) | (f0 >= 505)] = 0.0
+    return f0
 
 
-def f0_metrics(ref, deg, rate: int = RATE, align: str = "auto", method: str = "harvest") -> dict:
+def _times(n, rate):
+    return (np.arange(n) * HOP + HOP / 2) / rate
+
+
+def f0_metrics(ref, deg, rate: int = RATE, align: str = "auto", method: str = "dio") -> dict:
     """F0 RMSE (cents), log-F0 Pearson correlation, V/UV error rate and gross pitch error.
+
+    Uses :func:`f0_track` (``method``) on both signals.
 
     Alignment: ``"frames"`` compares frame k with frame k (truncated to the shorter);
     ``"dtw"`` pairs frames with a DTW path computed on mel-cepstra.
     RMSE/correlation/GPE use frames voiced in both; V/UV error uses all paired frames.
-    GPE = share of both-voiced frames whose F0 deviates by more than 20 %.
+    GPE = share of both-voiced frames whose F0 deviates by more than 20 %;
+    ``f0_rmse_cents_fine`` is the RMSE over the remaining (non-gross) frames.
     """
     fa, fb = f0_track(ref, rate, method), f0_track(deg, rate, method)
     ia, ib, _, mode = frame_pairs(ref, deg, align, rate)
@@ -353,6 +380,7 @@ def f0_metrics(ref, deg, rate: int = RATE, align: str = "auto", method: str = "h
         "voiced_deg": float(vb.mean()) if len(a) else nan,
         "n_both_voiced": int(both.sum()),
         "f0_rmse_cents": nan,
+        "f0_rmse_cents_fine": nan,
         "f0_mean_offset_cents": nan,
         "f0_corr": nan,
         "gpe": nan,
@@ -360,7 +388,9 @@ def f0_metrics(ref, deg, rate: int = RATE, align: str = "auto", method: str = "h
     if both.sum() >= 2:
         cents = 1200 * np.log2(b[both] / a[both])
         la, lb = np.log(a[both]), np.log(b[both])
+        fine = np.abs(b[both] / a[both] - 1) <= 0.2
         out.update(
+            f0_rmse_cents_fine=float(np.sqrt(np.mean(cents[fine] ** 2))) if fine.any() else nan,
             f0_rmse_cents=float(np.sqrt(np.mean(cents**2))),
             f0_mean_offset_cents=float(cents.mean()),
             f0_corr=float(np.corrcoef(la, lb)[0, 1]) if la.std() > 0 and lb.std() > 0 else nan,
@@ -388,12 +418,12 @@ def periodicity(x, rate: int = RATE, f0: np.ndarray | None = None) -> dict:
             continue
         lag = rate / f
         w = int(3 * lag)
-        c = k * HOP
+        c = k * HOP + HOP // 2
         seg = a[max(0, c - w // 2) : c + w // 2 + int(lag) + 3]
         if len(seg) < w:
             continue
         best = -1.0
-        for d in range(int(round(lag)) - 2, int(round(lag)) + 3):
+        for d in range(round(lag) - 2, round(lag) + 3):
             if d <= 0 or d >= len(seg) - 8:
                 continue
             u, v = seg[:-d], seg[d:]
@@ -406,7 +436,7 @@ def periodicity(x, rate: int = RATE, f0: np.ndarray | None = None) -> dict:
     out = {"hnr_db": float(np.mean(hnr)) if hnr else float("nan"), "n_voiced": int((f0 > 0).sum())}
     voiced = f0 > 0
     if voiced.sum():
-        t = np.arange(len(f0)) * HOP / rate
+        t = _times(len(f0), rate)
         ap = pw.d4c(a, np.ascontiguousarray(f0.astype(np.float64)), t, rate)
         f = np.linspace(0, rate / 2, ap.shape[1])
         apv = 10 * np.log10(np.maximum(ap[voiced], 1e-10))
@@ -480,7 +510,7 @@ def _world_cepstrum(x, rate, order):
     pw = _pyworld()
     a = np.ascontiguousarray(_finite(as_wave(x)))
     f0 = f0_track(a, rate)
-    t = np.arange(len(f0)) * HOP / rate
+    t = _times(len(f0), rate)
     sp = pw.cheaptrick(a, np.ascontiguousarray(f0), t, rate)
     return warped_cepstrum(0.5 * np.log(np.maximum(sp, 1e-20)), ALPHA, order)
 

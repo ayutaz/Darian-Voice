@@ -2,10 +2,17 @@
 
 最終更新: 2026-12-16。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
 
-## 現在の状態（一言で）
+## 現在の状態（2026-12-16 13:51 UTC 時点）
 
-日本語パイプラインは **Mac の CPU スモークテストで最後まで動く**。**vast.ai ではまだ一度も動かしていない**ので、
-CUDA 学習・JSUT の前処理・本学習・音質は未確認。日本語の声はまだ無い。
+- vast.ai インスタンス `66219555`（ラベル `darian-voice-jp`、RTX 3090、EPYC 7551P、$0.196/時）を利用者の承認で借りた。
+  接続情報は `.env`（`python3 scripts/remote/discover.py --id 66219555 --write` で再生成できる）。
+  同じアカウントの `hojo-*` インスタンスは別プロジェクトのもの。触らない。
+- JSUT BASIC5000 を取得・前処理済み（train 4,799 / dev 100 / test 101、除外 0、6.76 時間）。zip の SHA256 は
+  `081da547f63fd2868184d3a5b488ff325b7ea88464fec2168222b8aeacb20faf`。
+- GPU スモークテスト（JSUT 120 文、全 24 段）が CUDA で通った。GPU / CPU の秒 / step は [training-cost.md](training-cost.md)。
+- **Clear-JP の本学習を tmux `darian-clear` で実行中**（13:51 UTC 開始、約 1 時間の見込み）。
+  `bash scripts/remote/status.sh` で確認。終わったら `evaluate.sh clear --asr` → `download_samples.sh` → 利用者が聴く。
+- インスタンスの停止・削除は利用者が判断する（Claude Code は行わない）。
 
 ## 確認済み（Mac、実測）
 

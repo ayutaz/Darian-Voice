@@ -49,8 +49,47 @@ file_size() { stat -c %s "$1" 2>/dev/null || stat -f %z "$1"; }
 if [[ -f "$ZIP" ]]; then
   log "zip already downloaded: $ZIP"
 else
-  log "downloading $JSUT_URL (resumable)"
-  curl -fL --retry 10 --retry-delay 5 --retry-all-errors -C - -o "$ZIP.part" "$JSUT_URL"
+  # Far from the server (high round-trip time) one connection is slow, so the
+  # rest of the file is fetched in parallel byte ranges and appended to .part.
+  # Finished chunks are kept, so re-running resumes. DARIAN_DL_JOBS=1 disables it.
+  jobs="${DARIAN_DL_JOBS:-8}"
+  [[ -f "$ZIP.part" ]] || : >"$ZIP.part"
+  done_bytes="$(file_size "$ZIP.part")"
+  left=$((JSUT_SIZE - done_bytes))
+  log "downloading $JSUT_URL: $((left / 1048576)) MiB left in $jobs parallel ranges"
+  chunk=$(((left + jobs - 1) / jobs))
+  pids=()
+  for ((i = 0; i < jobs; i++)); do
+    from=$((done_bytes + i * chunk))
+    ((from < JSUT_SIZE)) || break
+    to=$((from + chunk - 1))
+    ((to < JSUT_SIZE)) || to=$((JSUT_SIZE - 1))
+    out="$ZIP.chunk-$from-$to"
+    if [[ -f "$out" && "$(file_size "$out")" == $((to - from + 1)) ]]; then
+      continue
+    fi
+    curl -sfL --retry 10 --retry-delay 5 --retry-all-errors -r "$from-$to" -o "$out" "$JSUT_URL" &
+    pids+=($!)
+  done
+  for pid in ${pids[@]+"${pids[@]}"}; do
+    wait "$pid" || die "a download range failed; re-run to resume"
+  done
+  for ((i = 0; i < jobs; i++)); do
+    from=$((done_bytes + i * chunk))
+    ((from < JSUT_SIZE)) || break
+    to=$((from + chunk - 1))
+    ((to < JSUT_SIZE)) || to=$((JSUT_SIZE - 1))
+    out="$ZIP.chunk-$from-$to"
+    [[ "$(file_size "$out")" == $((to - from + 1)) ]] || die "$out is incomplete; re-run to resume"
+  done
+  for ((i = 0; i < jobs; i++)); do
+    from=$((done_bytes + i * chunk))
+    ((from < JSUT_SIZE)) || break
+    to=$((from + chunk - 1))
+    ((to < JSUT_SIZE)) || to=$((JSUT_SIZE - 1))
+    cat "$ZIP.chunk-$from-$to" >>"$ZIP.part"
+    rm -f "$ZIP.chunk-$from-$to"
+  done
   size="$(file_size "$ZIP.part")"
   if [[ "$size" != "$JSUT_SIZE" ]]; then
     die "downloaded size $size != expected $JSUT_SIZE; re-run to resume, or delete $ZIP.part to restart"

@@ -4,10 +4,10 @@ __pycache__/
 .*_cache/
 build/
 dist/
-corpus/
-data/
-run/
-audio/
+/corpus/
+/data/
+/run/
+/audio/
 *.wav
 *.flac
 *.pt
@@ -15,17 +15,17 @@ audio/
 *.npz
 *.bin
 !darian/weights/*.bin
-work/
+/work/
 
 # Darian-Voice-jp
 .env
 .env.*
 !.env.example
-artifacts/
-checkpoints/
-runs/
-datasets/
-cache/
-logs/
+/artifacts/
+/checkpoints/
+/runs/
+/datasets/
+/cache/
+/logs/
 *.tmp
 .DS_Store

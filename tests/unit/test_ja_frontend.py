@@ -85,7 +85,7 @@ def test_g2p_accent_contrast():
     assert s.startswith("^ h a [ sh i ] n o # h a [ sh i d e # h a ] sh i o")
     s, _ = g2p("本当にそれでいいんですか？")
     assert s.endswith("?")
-    s, info = g2p("やった！ついに完成しました！")
+    s, _ = g2p("やった！ついに完成しました！")
     assert " ! " in s and s.endswith("!")
     tok, _, _, _ = encode(s)
     assert all(t < 76 for t in tok)

@@ -1,0 +1,290 @@
+"""Prepare a Japanese corpus for Darian training.
+
+Steps (each cached; rerunning only redoes what changed):
+
+1. read the corpus transcript (:mod:`corpus`)
+2. G2P every sentence to prosody symbols and tokens
+3. assign train/dev/test splits with a fixed seed, keeping identical texts
+   in one split, and report overlap with the fixed evaluation sentences
+4. convert audio to 24 kHz mono FLAC (the source audio is never modified),
+   optionally trimming long leading and trailing silence
+5. extract acoustic features in parallel (``cond/<id>.npy``, float16)
+6. drop anomalous clips (non-finite features, clipping, implausible speaking
+   rate) and write ``manifest.jsonl``, ``texts.json`` and ``stats.json``
+
+The output folder has the layout that ``darian.train_aligner`` and
+``darian.align`` expect.
+"""
+
+import hashlib
+import json
+import os
+import time
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from ..frontend.features import record
+from ..frontend.g2p import g2p
+from ..frontend.phonemes import FIRST_PHONE, NAMES
+from . import corpus
+
+RATE = 24000
+HOP = 256
+VERSION = 1
+
+
+def _digest(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def _atomic(path, data):
+    path = Path(path)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    if isinstance(data, bytes):
+        tmp.write_bytes(data)
+    else:
+        tmp.write_text(data, encoding="utf-8")
+    tmp.replace(path)
+
+
+def convert(src, dest, trim_db=None, margin=0.15):
+    """Write ``src`` as 24 kHz mono 16-bit FLAC. Returns duration and peak."""
+    import soundfile as sf
+    from scipy.signal import resample_poly
+
+    wave, rate = sf.read(src, dtype="float32", always_2d=True)
+    wave = wave.mean(1)
+    if rate != RATE:
+        g = np.gcd(int(rate), RATE)
+        wave = resample_poly(wave, RATE // g, int(rate) // g).astype(np.float32)
+    if trim_db is not None and len(wave) > RATE // 2:
+        frame = 240
+        n = len(wave) // frame
+        level = 10 * np.log10((wave[: n * frame].reshape(n, frame) ** 2).mean(1) + 1e-12)
+        loud = np.flatnonzero(level > level.max() - trim_db)
+        if len(loud):
+            pad = int(margin * RATE)
+            a = max(0, loud[0] * frame - pad)
+            b = min(len(wave), (loud[-1] + 1) * frame + pad)
+            wave = wave[a:b]
+    peak = float(np.abs(wave).max()) if len(wave) else 0.0
+    tmp = Path(dest).with_suffix(".tmp.flac")
+    sf.write(tmp, np.clip(wave, -1, 1), RATE, subtype="PCM_16")
+    tmp.replace(dest)
+    return len(wave) / RATE, peak
+
+
+def _features(args):
+    flac, dest = args
+    import torch
+
+    torch.set_num_threads(1)
+    from darian.dataset import signal
+    from darian.features import extract
+
+    wave = signal(flac)
+    z = extract(wave).numpy().astype(np.float16)
+    ok = bool(np.isfinite(z).all())
+    tmp = Path(dest).with_suffix(".tmp")
+    with tmp.open("wb") as f:
+        np.save(f, z)
+    tmp.replace(dest)
+    voiced = float((z[:, 81] > 0.5).mean())
+    return len(z), ok, voiced
+
+
+def _audio(args):
+    src, dest, trim = args
+    return convert(src, dest, trim)
+
+
+def split(records, seed, dev, test):
+    """Assign splits. Records sharing a normalized text share a split."""
+    from darian.languages import text_key
+
+    groups = {}
+    for r in records:
+        groups.setdefault(text_key(r), []).append(r)
+    keys = sorted(groups)
+    rng = np.random.default_rng(seed)
+    rng.shuffle(keys)
+    names = {}
+    for n, k in enumerate(keys):
+        names[k] = "dev" if n < dev else "test" if n < dev + test else "train"
+    for k, rows in groups.items():
+        for r in rows:
+            r["split"] = names[k]
+    return records
+
+
+def overlap(records, sentences):
+    from darian.languages import text_key
+
+    known = {text_key(r): r["i"] for r in records}
+    hits = []
+    for s in sentences:
+        key = text_key({"lang": "ja", "text": s["text"]})
+        if key in known:
+            hits.append({"eval": s["id"], "corpus": known[key], "text": s["text"]})
+    return hits
+
+
+def load_sentences(path):
+    path = Path(path)
+    if not path.is_file():
+        return []
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def prepare(cfg, limit=None, jobs=None, log=print):
+    data = cfg["dataset"]
+    out = Path(cfg["data"])
+    (out / "audio").mkdir(parents=True, exist_ok=True)
+    (out / "cond").mkdir(exist_ok=True)
+    fset = data.get("fset", "full")
+    trim = data.get("trim_db", 40)
+    jobs = jobs or int(data.get("jobs") or 0) or max(1, (os.cpu_count() or 2) - 1)
+    start = time.monotonic()
+
+    rows = corpus.read(data["corpus"])
+    if limit:
+        rows = rows[:limit]
+    log(f"corpus: {len(rows)} sentences")
+
+    cache_path = out / "g2p.json"
+    cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.is_file() else {}
+    tag = _digest({"version": VERSION, "frontend": _frontend_version()})
+    if cache.get("_tag") != tag:
+        cache = {"_tag": tag}
+    failures = []
+    records = []
+    for r in rows:
+        key = r["text"]
+        if key not in cache:
+            try:
+                symbols, info = g2p(r["text"])
+                cache[key] = {"symbols": symbols, "removed": info["removed"]}
+            except Exception as error:  # noqa: BLE001 - report and skip the sentence
+                failures.append({"i": r["i"], "error": str(error)})
+                continue
+        item = record(cache[key]["symbols"], fset, i=r["i"], text=r["text"])
+        if r.get("style"):
+            item["style"] = r["style"]
+        item["source"] = r["wav"]
+        records.append(item)
+    _atomic(cache_path, json.dumps(cache, ensure_ascii=False))
+
+    split(records, int(data.get("seed", 1234)), int(data.get("dev", 100)), int(data.get("test", 100)))
+    sentences = load_sentences(cfg.get("eval_sentences", "configs/ja/eval_sentences.jsonl"))
+    hits = overlap(records, sentences)
+    if hits:
+        log(f"warning: {len(hits)} evaluation sentences also occur in the corpus")
+
+    todo = []
+    for r in records:
+        dest = out / "audio" / f"{r['i']}.flac"
+        if not dest.is_file() or dest.stat().st_mtime < Path(r["source"]).stat().st_mtime:
+            todo.append((r["source"], str(dest), trim))
+    log(f"audio: converting {len(todo)} files with {jobs} processes")
+    _parallel(_audio, todo, jobs, log)
+
+    todo = []
+    for r in records:
+        dest = out / "cond" / f"{r['i']}.npy"
+        flac = out / "audio" / f"{r['i']}.flac"
+        if not dest.is_file() or dest.stat().st_mtime < flac.stat().st_mtime:
+            todo.append((str(flac), str(dest)))
+    log(f"features: extracting {len(todo)} files with {jobs} processes")
+    _parallel(_features, todo, jobs, log)
+
+    rejected = []
+    lengths = []
+    for r in records:
+        z = np.load(out / "cond" / f"{r['i']}.npy", mmap_mode="r")
+        frames = len(z)
+        phones = sum(t >= FIRST_PHONE for t in r["tokens"])
+        reason = None
+        if not np.isfinite(np.asarray(z, dtype=np.float32)).all():
+            reason = "non-finite features"
+        elif frames < 2 * phones + 8:
+            reason = "too fast for the aligner"
+        elif phones and frames / phones > 40:
+            reason = "too slow or long silence"
+        elif (np.asarray(z[:, 81], dtype=np.float32) > 0.5).mean() < 0.15:
+            reason = "almost no voicing"
+        r["frames"] = frames
+        if reason:
+            rejected.append({"i": r["i"], "reason": reason, "split": r["split"]})
+            r["split"] = "rejected"
+        lengths.append(frames)
+        r.pop("source", None)
+
+    manifest = "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n"
+    _atomic(out / "manifest.jsonl", manifest)
+    texts = [{k: v for k, v in r.items() if k != "frames"} for r in records]
+    _atomic(out / "texts.json", json.dumps(texts, ensure_ascii=False))
+    stats = statistics(records, lengths)
+    stats.update(
+        version=VERSION,
+        fset=fset,
+        trim_db=trim,
+        failures=failures,
+        rejected=rejected,
+        eval_overlap=hits,
+        seconds=round(time.monotonic() - start, 1),
+    )
+    _atomic(out / "stats.json", json.dumps(stats, ensure_ascii=False, indent=1))
+    log(
+        "done: {train} train, {dev} dev, {test} test, {rejected} rejected, {hours:.2f} h".format(
+            **stats["counts"], hours=stats["hours"]
+        )
+    )
+    return stats
+
+
+def _frontend_version():
+    try:
+        import importlib.util
+        from importlib.metadata import version
+
+        onnx = importlib.util.find_spec("onnxruntime") is not None
+        return f"{version('pyopenjtalk-plus')}+onnx={onnx}"
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
+def _parallel(fn, todo, jobs, log):
+    if not todo:
+        return
+    if jobs <= 1:
+        for n, item in enumerate(todo):
+            fn(item)
+            if n % 250 == 0:
+                log(f"  {n}/{len(todo)}")
+        return
+    with ProcessPoolExecutor(jobs) as pool:
+        for n, _ in enumerate(pool.map(fn, todo, chunksize=4)):
+            if n % 250 == 0:
+                log(f"  {n}/{len(todo)}")
+
+
+def statistics(records, lengths):
+    counts = Counter(r["split"] for r in records)
+    phones = Counter()
+    for r in records:
+        if r["split"] != "rejected":
+            phones.update(NAMES.get(t, str(t)) for t in r["tokens"])
+    frames = np.array(lengths) if lengths else np.zeros(1)
+    return {
+        "counts": {k: counts.get(k, 0) for k in ("train", "dev", "test", "rejected")},
+        "hours": float(frames.sum() * HOP / RATE / 3600),
+        "frames": {
+            "min": int(frames.min()),
+            "median": float(np.median(frames)),
+            "max": int(frames.max()),
+        },
+        "phones": dict(phones.most_common()),
+    }

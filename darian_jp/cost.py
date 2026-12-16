@@ -10,6 +10,7 @@ storage, bandwidth and idle time are billed separately by vast.ai.
 """
 
 import json
+from itertools import pairwise
 import os
 from argparse import ArgumentParser
 from pathlib import Path
@@ -33,7 +34,7 @@ def seconds_per_step(folder, skip=25):
     rows = [r for r in rows if r[0] >= skip]
     if len(rows) < 2:
         return None
-    rates = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(rows, rows[1:], strict=False) if b[0] > a[0]]
+    rates = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in pairwise(rows) if b[0] > a[0]]
     rates.sort()
     return rates[len(rates) // 2] if rates else None
 

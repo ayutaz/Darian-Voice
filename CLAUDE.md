@@ -21,10 +21,14 @@ the user's explicit approval. Do not push to upstream (AustinAWay).
 
 ## Layout
 
-- `darian/` — original implementation (English). Changed only minimally:
-  `darian/languages.py` dispatches per-record language (descriptors, text keys,
-  aligner labels); trainer gained `--device/--amp`, logging and checkpoint
-  metadata. English behavior and weights must stay identical.
+- `darian/` — original implementation (English). Changes are kept minimal and
+  English output stays identical: new `darian/languages.py` dispatches
+  per-record language and is called from `dataset.py`, `prepare.py`,
+  `align.py`, `train_aligner.py`, `train_echo.py` and `pack.py`; the trainer
+  gained `--device/--amp/--keep/--milestones/--tensorboard`, `monitor.py`
+  (metrics.jsonl, progress.json, done.json) and `precision.py` (FP32 DSP under
+  autocast), touching `train_*.py`, `vocoder.py`, `critic.py`, `joint.py`,
+  `dynamics.py`; the Japanese native engine adds `japanese.h` and friends.
 - `darian_jp/` — Japanese extension: `frontend/` (normalize, G2P via
   pyopenjtalk-plus, prosody symbols, ID table, 36-dim accent features),
   `data/` (corpus readers, preparation), `training/` (YAML pipeline, builtin

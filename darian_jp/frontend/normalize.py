@@ -10,7 +10,21 @@ reported so callers can log them.
 import re
 import unicodedata
 
-SENTENCE_END = "。．.！!？?"
+SENTENCE_END = "。．！!？?\n"
+# Replaced before NFKC, which would turn these into ambiguous ASCII ("m2", "1⁄2").
+PRE = {
+    "km²": "平方キロメートル",
+    "cm²": "平方センチメートル",
+    "m²": "平方メートル",
+    "m³": "立方メートル",
+    "½": "2分の1",
+    "⅓": "3分の1",
+    "¼": "4分の1",
+    "¾": "4分の3",
+}
+# An ASCII period ends a sentence only after a non-ASCII character and before
+# whitespace or the end of the text, so "v1.2.3", "e.g." and "3.5" stay intact.
+_PERIOD = re.compile(r"(?<=[^\x00-\x7f])\.(?=\s|$)")
 UNITS = {
     "km/h": "キロメートル毎時",
     "km": "キロメートル",
@@ -40,7 +54,7 @@ _UNIT = re.compile(
     r"(?<=\d)\s*(" + "|".join(re.escape(u) for u in sorted(UNITS, key=len, reverse=True)) + r")(?![A-Za-z])"
 )
 _SEPARATOR = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
-_DECIMAL = re.compile(r"(\d)\.(\d+)")
+_DECIMAL = re.compile(r"(?<![\d.])(\d+)\.(\d+)(?![.\d])")
 _CURRENCY = re.compile(r"[¥￥]\s*([\d,]+)")
 _DOLLAR = re.compile(r"\$\s*([\d,.]+)")
 _TIME = re.compile(r"(\d{1,2}):(\d{2})")
@@ -53,29 +67,41 @@ def _decimal(m):
     return f"{m.group(1)}点{digits}"
 
 
+def _clock(m):
+    hour, minute = int(m.group(1)), int(m.group(2))
+    return f"{hour}時" if minute == 0 else f"{hour}時{minute}分"
+
+
 def clean(text):
-    """Return ``(text, removed)``: normalized text and the dropped characters."""
-    text = unicodedata.normalize("NFKC", text)
+    """Return ``(text, removed)``: normalized text and the dropped characters.
+
+    Line breaks are kept; :func:`sentences` treats them as sentence ends.
+    """
+    for k in sorted(PRE, key=len, reverse=True):
+        text = text.replace(k, PRE[k])
+    text = unicodedata.normalize("NFKC", text).replace("\r", "\n")
     text = text.replace("　", " ")
+    text = _PERIOD.sub("。", text)
     text = _CURRENCY.sub(lambda m: m.group(1) + "円", text)
     text = _DOLLAR.sub(lambda m: m.group(1) + "ドル", text)
     text = _SEPARATOR.sub("", text)
-    text = _TIME.sub(lambda m: f"{int(m.group(1))}時{int(m.group(2))}分", text)
+    text = _TIME.sub(_clock, text)
     text = _UNIT.sub(lambda m: UNITS[m.group(1)], text)
     text = _DECIMAL.sub(_decimal, text)
     removed = []
     out = []
     for c in text:
-        if c in _PUNCT or unicodedata.category(c) in _KEEP or c in "+=&#@*/<>":
+        if c == "\n" or c in _PUNCT or unicodedata.category(c) in _KEEP or c in "+=&#@*/<>":
             out.append(c)
         else:
             removed.append(c)
-    text = re.sub(r"\s+", " ", "".join(out)).strip()
+    text = re.sub(r"[ \t]+", " ", "".join(out))
+    text = re.sub(r" *\n[\s]*", "\n", text).strip()
     return text, removed
 
 
 def sentences(text):
-    """Split normalized text into ``(sentence, ending)`` pairs.
+    """Split normalized text into ``(sentence, ending)`` pairs; line breaks end sentences.
 
     ``ending`` is one of ``$``, ``?`` or ``!``.
     """

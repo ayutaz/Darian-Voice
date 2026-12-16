@@ -11,9 +11,10 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 extra=()
 [[ "${1:-}" == -n ]] && extra=(-n -v)
 
+# Leading slashes anchor top-level folders, so package folders such as darian_jp/data are kept.
 EXCLUDES=(
-  .git .venv __pycache__ '.env*' '*.pem' 'id_*' .ssh artifacts runs checkpoints datasets cache
-  logs data work '*.wav' '*.flac' '*.pt' '*.npy' .DS_Store build dist '*.egg-info' .ruff_cache
+  .git .venv __pycache__ '.env*' '*.pem' 'id_*' .ssh /artifacts /runs /checkpoints /datasets /cache
+  /logs /data /work /corpus /audio /run '*.wav' '*.flac' '*.pt' '*.npy' .DS_Store /build /dist '*.egg-info' .ruff_cache
   .pytest_cache .claude node_modules
 )
 filters=()

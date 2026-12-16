@@ -52,7 +52,7 @@ def main():
                        "--every", "100000", "--threads", str(a.threads), "--device", device]
                 if device != "cpu" and a.amp != "none":
                     cmd += ["--amp", a.amp]
-                done = subprocess.run(cmd, capture_output=True, text=True)
+                done = subprocess.run(cmd, capture_output=True, text=True, check=False)
                 sec = measure(out) if done.returncode == 0 else None
                 result[f"{device}/{case}"] = {"sec_per_step": sec, "ok": done.returncode == 0,
                                               "error": done.stderr[-400:] if done.returncode else None}

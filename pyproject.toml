@@ -16,7 +16,7 @@ dependencies = ["numpy", "torch>=2.4", "soundfile"]
 [project.optional-dependencies]
 train = ["scipy", "pyworld>=0.3.5", "rapidfuzz", "setuptools<81"]
 listen = ["scipy", "pyloudnorm"]
-ja = ["pyopenjtalk-plus>=0.4", "pyyaml"]
+ja = ["pyopenjtalk-plus[onnxruntime]==0.4.1.post10", "pyyaml"]
 eval = ["matplotlib", "scipy", "pyloudnorm", "pyworld>=0.3.5", "soundfile", "rapidfuzz"]
 asr = ["transformers", "accelerate"]
 dev = ["pytest", "ruff"]
@@ -26,6 +26,10 @@ line-length = 104
 
 [tool.ruff.lint]
 ignore = ["SIM905"]
+
+[tool.ruff.lint.per-file-ignores]
+# Spec validation reports malformed JSON input as ValueError on purpose.
+"darian_jp/evaluation/compare.py" = ["TRY004"]
 
 [tool.setuptools.packages.find]
 include = ["darian", "darian_jp*"]

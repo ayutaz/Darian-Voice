@@ -61,9 +61,8 @@ def compare(texts):
         totals["phone_edits"] += distance(pa, pb)
         totals["marks"] += len(ma)
         totals["mark_edits"] += distance(ma, mb)
-        if pa != pb:
-            if len(examples) < 40:
-                examples.append({"text": text, "openjtalk": " ".join(a), "mecari": " ".join(b)})
+        if pa != pb and len(examples) < 40:
+            examples.append({"text": text, "openjtalk": " ".join(a), "mecari": " ".join(b)})
     n = max(1, totals["sentences"])
     return {
         "sentences": totals["sentences"],

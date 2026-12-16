@@ -109,7 +109,7 @@ def test_mecari_backend_symbols_are_known():
 
     try:
         symbols, info = g2p("東京へ行きます。何人ですか？フューチャーとクォーツ！", backend="mecari")
-    except Exception as error:  # model download needs the network on first use
+    except Exception as error:  # noqa: BLE001 - the model download needs the network
         pytest.skip(f"Mecari model unavailable: {error}")
     assert info["backend"] == "mecari"
     assert symbols.startswith("^ ") and symbols.endswith(" !")

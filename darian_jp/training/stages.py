@@ -77,6 +77,7 @@ def synthesize(pipe, name, out, reader=None, vocoder=None, model=None, sentences
         voice = JapaneseVoice.open(model, fset=fset, g2p=backend)
     else:
         voice = JapaneseVoice.from_checkpoints(reader, vocoder, fset, g2p=backend)
+    voice.devoice = info["devoice"]
     rows = load_sentences(sentences or pipe.cfg.get("eval_sentences", "configs/ja/eval_sentences.jsonl"))
     if limit:
         rows = rows[: int(limit)]
@@ -133,8 +134,10 @@ def prepare(pipe, name, limit=None):
 
     if (pipe.data / "stats.json").is_file() and (pipe.data / "texts.json").is_file():
         pipe.log(f"[{name}] using prepared data in {pipe.data}")
-        return
-    run(pipe.cfg, limit or pipe.cfg.get("dataset", {}).get("limit"), log=pipe.log)
+    else:
+        run(pipe.cfg, limit or pipe.cfg.get("dataset", {}).get("limit"), log=pipe.log)
+    # The pipeline writes frontend.json before preparing; refresh it from stats.json.
+    (pipe.run / "frontend.json").write_text(json.dumps(frontend_info(pipe), indent=1))
 
 
 def require(pipe, name, files):

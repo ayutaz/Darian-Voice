@@ -7,7 +7,8 @@ from torch.nn import functional as F
 
 from .dataset import rows
 from .reader import make_reader, weighted
-from .rhythm import STYLES, descriptors
+from .languages import features
+from .rhythm import STYLES
 from .say import load
 from .trainer import parser, run
 from .vocoder import make_vocoder
@@ -23,7 +24,7 @@ def prompts(root, split, n):
             (
                 torch.tensor(t, dtype=torch.int32),
                 torch.tensor(s, dtype=torch.uint8),
-                descriptors(t, s).half(),
+                features(r).half(),
             )
         )
     if not data:

@@ -111,7 +111,8 @@ def decode(weights, data, bits):
 @torch.inference_mode()
 def activations(root, weights, params, model, profiles):
     from .features import HOP
-    from .rhythm import STYLES, descriptors
+    from .languages import features
+    from .rhythm import STYLES
 
     reader = make_reader(**params).eval()
     audio = make_vocoder(model).eval()
@@ -141,7 +142,7 @@ def activations(root, weights, params, model, profiles):
         x, _, _ = reader.inference(
             torch.tensor([t]),
             torch.tensor([s]),
-            descriptors(t, s)[None],
+            features(d)[None],
             torch.tensor([STYLES.index(style)]),
             torch.tensor([profiles[style]], dtype=torch.float32),
             seed=117 + i,

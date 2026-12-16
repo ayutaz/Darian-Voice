@@ -16,6 +16,9 @@ dependencies = ["numpy", "torch>=2.4", "soundfile"]
 [project.optional-dependencies]
 train = ["scipy", "pyworld>=0.3.5", "rapidfuzz", "setuptools<81"]
 listen = ["scipy", "pyloudnorm"]
+ja = ["pyopenjtalk-plus>=0.4", "pyyaml"]
+eval = ["matplotlib", "scipy", "pyloudnorm"]
+dev = ["pytest", "ruff"]
 
 [tool.ruff]
 line-length = 104
@@ -23,8 +26,8 @@ line-length = 104
 [tool.ruff.lint]
 ignore = ["SIM905"]
 
-[tool.setuptools]
-packages = ["darian"]
+[tool.setuptools.packages.find]
+include = ["darian", "darian_jp*"]
 
 [tool.setuptools.package-data]
 darian = ["*.mjs", "*.cpp", "*.h", "*.cc", "*.html", "weights/*.bin", "weights/*.lex", "weights/CMUDICT-LICENSE"]

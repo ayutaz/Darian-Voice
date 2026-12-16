@@ -105,7 +105,7 @@ def align(root, checkpoint, batch=8, sharpen=False, guide=None):
         out = net(pad_sequence(feats, batch_first=True), lens).numpy()
         for d, x, probs in zip(block, feats, out, strict=True):
             n = len(x)
-            times, score = peaks(probs[: (n + 1) // 2], coarse(d["tokens"]))
+            times, score = peaks(probs[: (n + 1) // 2], coarse(d["tokens"], d.get("lang", "en")))
             dur = durations(d["tokens"], times, x[:, 84].numpy())
             items.append(dict(d, dur=dur, frames=n, confidence=score))
         if j % 800 == 0:

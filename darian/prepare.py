@@ -8,6 +8,7 @@ import torch
 
 from .dataset import signal
 from .features import extract
+from .languages import text_key
 from .say import frontend
 
 
@@ -21,7 +22,7 @@ def manifest(root, phones):
         if key in keys or not re.fullmatch(r"[\w-]+", key):
             raise ValueError(key)
         keys.add(key)
-        seq = re.sub("[^a-z0-9]", "", d["text"].lower())
+        seq = text_key(d)
         if not seq or seen.setdefault(seq, d["split"]) != d["split"]:
             raise ValueError("Split overlap or empty text")
         if "tokens" not in d:

@@ -16,3 +16,16 @@ audio/
 *.bin
 !darian/weights/*.bin
 work/
+
+# Darian-Voice-jp
+.env
+.env.*
+!.env.example
+artifacts/
+checkpoints/
+runs/
+datasets/
+cache/
+logs/
+*.tmp
+.DS_Store

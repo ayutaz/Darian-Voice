@@ -9,7 +9,8 @@ from scipy.ndimage import gaussian_filter1d, median_filter
 from scipy.signal import resample_poly
 
 from .features import HOP, RATE, normalized
-from .rhythm import NFEAT, STYLES, descriptors
+from .languages import features
+from .rhythm import NFEAT, STYLES
 
 
 def signal(path):
@@ -107,7 +108,7 @@ def prepare(d, z):
         (corr[loud > energy - 1.5].mean() - 0.74) / 0.18 if (loud > energy - 1.5).any() else 0,
     ]
     style = STYLES.index(d.get("style", "neutral"))
-    side = descriptors(ids, stress)
+    side = features(d)
     turns = torch.tensor(controls, dtype=torch.float32).clamp(-2.8, 2.8)
     loc = (torch.arange(len(ix)) + 0.5 - (lens.cumsum(0) - lens)[ix]) / lens[ix]
     z[:, 80] = torch.from_numpy(lf)

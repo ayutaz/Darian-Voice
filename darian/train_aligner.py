@@ -12,7 +12,9 @@ from .trainer import parser, run
 from .vocoder import Mixer
 
 
-def coarse(ids):
+def coarse(ids, lang="en"):
+    if lang != "en":
+        return [i - 16 for i in ids if i >= 17]
     merge = {
         41: 20,
         42: 19,
@@ -74,7 +76,7 @@ class Pool:
             if d["split"] != stage:
                 continue
             f = read(root, d)[0].half()
-            t = torch.tensor(coarse(d["tokens"]), dtype=torch.long)
+            t = torch.tensor(coarse(d["tokens"], d.get("lang", "en")), dtype=torch.long)
             repeats = int((t[1:] == t[:-1]).sum())
             if len(t) and (len(f) + 1) // 2 >= len(t) + repeats:
                 self.data.append((f, t))

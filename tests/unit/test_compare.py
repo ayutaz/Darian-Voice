@@ -64,17 +64,32 @@ def layout(tmp_path):
                 continue  # missing entry on purpose
             _sine(root / sid / f"{item}.wav", freq)
     (root / "sentences.jsonl").write_text(
-        "\n".join(json.dumps({"id": i, "text": t}, ensure_ascii=False) for i, t in
-                  (("s1", "今日は良い天気です。"), ("s2", "雨が降る</script>")))
+        "\n".join(
+            json.dumps({"id": i, "text": t}, ensure_ascii=False)
+            for i, t in (("s1", "今日は良い天気です。"), ("s2", "雨が降る</script>"))
+        )
         + "\n",
         encoding="utf-8",
     )
-    (root / "metrics.json").write_text(json.dumps({
-        "systems": {"ref": {"label": "Reference", "group": "reference"},
-                    "pico": {"label": "Pico", "group": "vocoder", "size_bytes": 123456, "params": 93087,
-                             "rtf": 0.012, "metrics": {"UTMOS": 3.5}}},
-        "items": {"s1": {"pico": {"CER": 0.1}}},
-    }), encoding="utf-8")
+    (root / "metrics.json").write_text(
+        json.dumps(
+            {
+                "systems": {
+                    "ref": {"label": "Reference", "group": "reference"},
+                    "pico": {
+                        "label": "Pico",
+                        "group": "vocoder",
+                        "size_bytes": 123456,
+                        "params": 93087,
+                        "rtf": 0.012,
+                        "metrics": {"UTMOS": 3.5},
+                    },
+                },
+                "items": {"s1": {"pico": {"CER": 0.1}}},
+            }
+        ),
+        encoding="utf-8",
+    )
     return root
 
 
@@ -160,28 +175,51 @@ def test_build_page_embed(layout, tmp_path):
     ],
 )
 def test_validate_spec_errors(mutate, message):
-    spec = {"title": "t", "systems": [{"id": "a"}], "items": [{"id": "i1", "text": "", "entries": {"a": "x.wav"}}]}
+    spec = {
+        "title": "t",
+        "systems": [{"id": "a"}],
+        "items": [{"id": "i1", "text": "", "entries": {"a": "x.wav"}}],
+    }
     mutate(spec)
     with pytest.raises(ValueError, match=message):
         validate_spec(spec)
 
 
 def test_validate_keeps_unknown_keys_and_defaults():
-    spec = validate_spec({"systems": [{"id": "a", "extra": 1}], "items": [{"id": 7, "entries": {}}], "x": True})
+    spec = validate_spec(
+        {"systems": [{"id": "a", "extra": 1}], "items": [{"id": 7, "entries": {}}], "x": True}
+    )
     assert spec["x"] is True and spec["systems"][0]["extra"] == 1 and spec["systems"][0]["label"] == "a"
     assert spec["items"][0]["id"] == "7" and spec["items"][0]["text"] == ""
 
 
 def test_missing_audio_file(tmp_path):
-    spec = {"title": "t", "systems": [{"id": "a"}], "items": [{"id": "1", "entries": {"a": "nope.wav"}}]}
+    spec = {
+        "title": "t",
+        "systems": [{"id": "a"}],
+        "items": [{"id": "1", "entries": {"a": "nope.wav"}}],
+    }
     with pytest.raises(FileNotFoundError, match="nope.wav"):
         build_page(spec, tmp_path / "o", base_dir=tmp_path)
 
 
 def test_cli_from_dir_and_spec(layout, tmp_path, capsys):
     spec_path = tmp_path / "specs" / "spec.json"
-    assert main(["--from-dir", str(layout), "--output", str(tmp_path / "cli"), "--title", "CLI",
-                 "--write-spec", str(spec_path)]) == 0
+    assert (
+        main(
+            [
+                "--from-dir",
+                str(layout),
+                "--output",
+                str(tmp_path / "cli"),
+                "--title",
+                "CLI",
+                "--write-spec",
+                str(spec_path),
+            ]
+        )
+        == 0
+    )
     assert (tmp_path / "cli" / "index.html").is_file()
     assert capsys.readouterr().out.strip().endswith("index.html")
     written = json.loads(spec_path.read_text(encoding="utf-8"))

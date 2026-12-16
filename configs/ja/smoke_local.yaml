@@ -1,0 +1,16 @@
+# Local CPU smoke test on synthetic macOS speech (scripts/local/make_smoke_corpus.sh).
+# Checks that every stage runs and checkpoints round-trip; the audio quality of
+# the resulting model is meaningless.
+extends: smoke.yaml
+name: smoke_local
+data: ${DARIAN_DATA:-work/smoke_data}
+runs: ${DARIAN_RUNS:-runs}
+device: cpu
+dataset:
+  corpus:
+    kind: list
+    transcript: work/smoke_corpus/transcript.txt
+    audio: work/smoke_corpus/wav
+  dev: 6
+  test: 4
+  jobs: 4

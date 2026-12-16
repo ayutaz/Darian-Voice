@@ -1,0 +1,39 @@
+# Pico-JP: distilled from Clear-JP from random initial weights.
+extends: jsut.yaml
+name: pico
+runs: ${DARIAN_RUNS:-runs}
+device: ${DARIAN_DEVICE:-cuda}
+threads: 4
+jobs: 1
+stages:
+  - name: teacher
+    kind: builtin
+    function: require
+    params: {files: ["{runs}/clear/mix/reader.pt", "{runs}/clear/v3/ema-3600.pt", "{data}/items.json"]}
+  - name: echo
+    module: darian.train_echo
+    depends: [teacher]
+    args: {reader: "{runs}/clear/mix/reader.pt", wave: "{runs}/clear/v3/ema-3600.pt", model: nano, c: 32,
+           steps: 83500, until: 35000, lr: 0.00224, warm: 480, crop: 124, drop: 0.021, seed: 955170, every: 5000}
+  - name: export_temp
+    kind: builtin
+    function: export
+    depends: [echo]
+    params: {reader: "{stage:echo}/ema-35000.pt", vocoder: "{stage:echo}/audio-35000.pt",
+             out: "{out}/pico-temp.bin", bits: 5, calibrate: true}
+  - name: balance
+    kind: builtin
+    function: balance
+    depends: [export_temp]
+    params: {voice: "{stage:export_temp}/pico-temp.bin", reader: "{stage:echo}/ema-35000.pt", out: "{out}/final.pt"}
+  - name: export
+    kind: builtin
+    function: export
+    depends: [balance]
+    params: {reader: "{stage:balance}/final.pt", vocoder: "{stage:echo}/audio-35000.pt",
+             out: "{out}/pico-jp.bin", bits: 5}
+  - name: samples_5bit
+    kind: builtin
+    function: synthesize
+    depends: [export]
+    params: {model: "{stage:export}/pico-jp.bin", out: "{out}"}

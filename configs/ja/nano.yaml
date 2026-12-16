@@ -1,0 +1,45 @@
+# Nano-JP: distilled from Clear-JP (run clear.yaml first and listen to it).
+extends: jsut.yaml
+name: nano
+runs: ${DARIAN_RUNS:-runs}
+device: ${DARIAN_DEVICE:-cuda}
+threads: 4
+jobs: 2
+teacher_reader: "{runs}/clear/mix/reader.pt"
+stages:
+  - name: teacher
+    kind: builtin
+    function: require
+    params: {files: ["{runs}/clear/mix/reader.pt", "{runs}/clear/v3/ema-3600.pt", "{data}/items.json"]}
+  - name: nr
+    module: darian.train_reader
+    depends: [teacher]
+    args: {method: fold, c: 48, edges: true, stream: true, steps: 65250, until: 3750, lr: 0.0021, warm: 380,
+           drop: 0.054, crop: 145, dynamics: 0.15, articulation: 0.23, seed: 221304, every: 3750}
+  - name: nv1
+    module: darian.train_vocoder
+    depends: [teacher]
+    args: {model: micro, stream: true, steps: 30200, until: 12000, lr: 0.00187, warm: 270, frames: 40,
+           aug: 0.72, seed: 918235, every: 3000}
+  - name: nv2
+    module: darian.train_vocoder
+    depends: [nv1]
+    args: {model: micro, start: "{stage:nv1}/ema-12000.pt", steps: 39750, until: 1000, lr: 0.00102, warm: 290,
+           frames: 44, aug: 0.7, critic: 0.34, phase: true, stream: true, dev: 3, seed: 442819, every: 2500}
+  - name: echo
+    module: darian.train_echo
+    depends: [nr, nv2]
+    args: {reader: "{runs}/clear/mix/reader.pt", wave: "{runs}/clear/v3/ema-3600.pt",
+           start: "{stage:nr}/ema-3750.pt", decoder: "{stage:nv2}/ema-1000.pt", model: micro, c: 48,
+           steps: 62250, until: 25000, lr: 0.00148, warm: 288, crop: 132, drop: 0.039, seed: 581928}
+  - name: export
+    kind: builtin
+    function: export
+    depends: [echo]
+    params: {reader: "{stage:echo}/ema-25000.pt", vocoder: "{stage:echo}/audio-25000.pt",
+             out: "{out}/nano-jp.bin", bits: 5, calibrate: true}
+  - name: samples_5bit
+    kind: builtin
+    function: synthesize
+    depends: [export]
+    params: {model: "{stage:export}/nano-jp.bin", out: "{out}"}

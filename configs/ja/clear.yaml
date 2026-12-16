@@ -1,0 +1,84 @@
+# Clear-JP: aligner, three reader stages, checkpoint mixing, three vocoder
+# stages, evaluation samples and 5-bit export. Step counts follow TRAINING.md
+# ("steps" is the learning-rate schedule length, "until" the stop step).
+# The pipeline stops after Clear; run nano.yaml / pico.yaml after listening.
+extends: jsut.yaml
+name: clear
+runs: ${DARIAN_RUNS:-runs}
+device: ${DARIAN_DEVICE:-cuda}
+threads: 4
+jobs: 2            # stages that may run at the same time (reader and vocoder chains)
+stages:
+  - {name: prepare, kind: builtin, function: prepare}
+  - name: aligner
+    module: darian.train_aligner
+    depends: [prepare]
+    args: {steps: 14000}
+  - name: align
+    kind: command
+    module: darian.align
+    depends: [aligner]
+    args: ["{data}", "{stage:aligner}/ema-14000.pt", "--sharpen"]
+  - name: r1
+    module: darian.train_reader
+    depends: [align]
+    args: {edges: true, steps: 66000, until: 12000, crop: 152, drop: 0.085, seed: 93271, every: 3000}
+  - name: r2
+    module: darian.train_reader
+    depends: [r1]
+    args: {start: "{stage:r1}/ema-12000.pt", edges: true, steps: 50000, until: 20000, lr: 0.00102,
+           warm: 250, drop: 0.095, crop: 152, dev: 48, seed: 827443, every: 2500}
+  - name: r3
+    module: darian.train_reader
+    depends: [r2]
+    args: {start: "{stage:r2}/ema-20000.pt", edges: true, steps: 6220, until: 1000, lr: 0.00044,
+           warm: 165, drop: 0.108, crop: 151, dynamics: 0.37, seed: 952781, every: 900}
+  - name: mix
+    kind: builtin
+    function: mix
+    depends: [r3]
+    params: {previous: "{stage:r2}/ema-20000.pt", final: "{stage:r3}/ema-1000.pt", out: "{out}/reader.pt"}
+  - name: v1
+    module: darian.train_vocoder
+    depends: [align]
+    args: {model: base, steps: 34000, aug: 0.93, seed: 728665, every: 2000}
+  - name: v2
+    module: darian.train_vocoder
+    depends: [v1]
+    args: {model: base, start: "{stage:v1}/ema-34000.pt", steps: 21600, until: 3600, lr: 0.00062, warm: 280,
+           frames: 42, aug: 0.68, critic: 0.32, stream: true, dev: 14, seed: 153445, every: 1800}
+  - name: v3
+    module: darian.train_vocoder
+    depends: [v2]
+    args: {model: base, start: "{stage:v2}/ema-3600.pt", steps: 13800, until: 3600, lr: 0.00052, warm: 210,
+           frames: 45, aug: 0.54, critic: 0.54, phase: true, stream: true, dev: 16, seed: 392468, every: 1200}
+  - name: reconstruct
+    kind: builtin
+    function: reconstruct
+    depends: [v3]
+    params: {vocoder: "{stage:v3}/ema-3600.pt", out: "{out}", split: test, count: 20}
+  - name: samples_fp32
+    kind: builtin
+    function: synthesize
+    depends: [mix, v3]
+    params: {reader: "{stage:mix}/reader.pt", vocoder: "{stage:v3}/ema-3600.pt", out: "{out}"}
+  - name: export_temp
+    kind: builtin
+    function: export
+    depends: [mix, v3]
+    params: {reader: "{stage:mix}/reader.pt", vocoder: "{stage:v3}/ema-3600.pt", out: "{out}/clear-temp.bin", bits: 5}
+  - name: balance
+    kind: builtin
+    function: balance
+    depends: [export_temp]
+    params: {voice: "{stage:export_temp}/clear-temp.bin", reader: "{stage:mix}/reader.pt", out: "{out}/final.pt"}
+  - name: export
+    kind: builtin
+    function: export
+    depends: [balance]
+    params: {reader: "{stage:balance}/final.pt", vocoder: "{stage:v3}/ema-3600.pt", out: "{out}/clear-jp.bin", bits: 5}
+  - name: samples_5bit
+    kind: builtin
+    function: synthesize
+    depends: [export]
+    params: {model: "{stage:export}/clear-jp.bin", out: "{out}"}

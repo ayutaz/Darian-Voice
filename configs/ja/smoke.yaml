@@ -1,0 +1,105 @@
+# Smoke test: a few steps of every stage (Clear, Nano and Pico) on a small
+# JSUT subset. It checks that the pipeline runs end to end on the target
+# machine (CUDA on vast.ai) and that checkpoints load. The audio is noise-like
+# and says nothing about quality.
+extends: jsut.yaml
+name: smoke
+data: ${DARIAN_SMOKE_DATA:-work/jsut_smoke}
+runs: ${DARIAN_RUNS:-runs}
+device: ${DARIAN_DEVICE:-cuda}
+threads: 2
+jobs: 2
+dataset:
+  limit: 120
+  dev: 6
+  test: 4
+stages:
+  - {name: prepare, kind: builtin, function: prepare}
+  - {name: aligner, module: darian.train_aligner, depends: [prepare], args: {steps: 40, every: 40, dev: 4, batch: 4}}
+  - name: align
+    kind: command
+    module: darian.align
+    depends: [aligner]
+    args: ["{data}", "{stage:aligner}/ema-40.pt", "--sharpen"]
+  - {name: r1, module: darian.train_reader, depends: [align],
+     args: {edges: true, steps: 200, until: 12, crop: 96, every: 12, dev: 4, batch: 4}}
+  - {name: r2, module: darian.train_reader, depends: [r1],
+     args: {start: "{stage:r1}/ema-12.pt", edges: true, steps: 100, until: 8, crop: 96, every: 8, dev: 4, batch: 4}}
+  - {name: r3, module: darian.train_reader, depends: [r2],
+     args: {start: "{stage:r2}/ema-8.pt", edges: true, steps: 50, until: 6, crop: 96, dynamics: 0.37, every: 6,
+            dev: 4, batch: 4}}
+  - name: mix
+    kind: builtin
+    function: mix
+    depends: [r3]
+    params: {previous: "{stage:r2}/ema-8.pt", final: "{stage:r3}/ema-6.pt", out: "{out}/reader.pt"}
+  - {name: v1, module: darian.train_vocoder, depends: [align],
+     args: {model: base, steps: 12, every: 12, dev: 2, batch: 3}}
+  - {name: v2, module: darian.train_vocoder, depends: [v1],
+     args: {model: base, start: "{stage:v1}/ema-12.pt", steps: 100, until: 6, critic: 0.32, stream: true,
+            every: 6, dev: 2, batch: 3}}
+  - {name: v3, module: darian.train_vocoder, depends: [v2],
+     args: {model: base, start: "{stage:v2}/ema-6.pt", steps: 100, until: 6, critic: 0.54, phase: true,
+            stream: true, every: 6, dev: 2, batch: 3}}
+  - name: reconstruct
+    kind: builtin
+    function: reconstruct
+    depends: [v3]
+    params: {vocoder: "{stage:v3}/ema-6.pt", out: "{out}", split: test, count: 2}
+  - name: samples_fp32
+    kind: builtin
+    function: synthesize
+    depends: [mix, v3]
+    params: {reader: "{stage:mix}/reader.pt", vocoder: "{stage:v3}/ema-6.pt", out: "{out}", limit: 3}
+  - name: export_temp
+    kind: builtin
+    function: export
+    depends: [mix, v3]
+    params: {reader: "{stage:mix}/reader.pt", vocoder: "{stage:v3}/ema-6.pt", out: "{out}/clear-temp.bin", bits: 5}
+  - name: balance
+    kind: builtin
+    function: balance
+    depends: [export_temp]
+    params: {voice: "{stage:export_temp}/clear-temp.bin", reader: "{stage:mix}/reader.pt", out: "{out}/final.pt"}
+  - name: export
+    kind: builtin
+    function: export
+    depends: [balance]
+    params: {reader: "{stage:balance}/final.pt", vocoder: "{stage:v3}/ema-6.pt", out: "{out}/clear-jp.bin", bits: 5}
+  - name: samples_5bit
+    kind: builtin
+    function: synthesize
+    depends: [export]
+    params: {model: "{stage:export}/clear-jp.bin", out: "{out}", limit: 3}
+  - {name: nr, module: darian.train_reader, depends: [align],
+     args: {method: fold, c: 48, edges: true, stream: true, steps: 100, until: 6, crop: 96, dynamics: 0.15,
+            articulation: 0.23, every: 6, dev: 4, batch: 4}}
+  - {name: nv1, module: darian.train_vocoder, depends: [align],
+     args: {model: micro, stream: true, steps: 100, until: 6, every: 6, dev: 2, batch: 3}}
+  - {name: nv2, module: darian.train_vocoder, depends: [nv1],
+     args: {model: micro, start: "{stage:nv1}/ema-6.pt", steps: 100, until: 4, critic: 0.34, phase: true,
+            stream: true, dev: 2, every: 4, batch: 3}}
+  - {name: nano, module: darian.train_echo, depends: [nr, nv2, mix, v3],
+     args: {reader: "{stage:mix}/reader.pt", wave: "{stage:v3}/ema-6.pt", start: "{stage:nr}/ema-6.pt",
+            decoder: "{stage:nv2}/ema-4.pt", model: micro, c: 48, steps: 100, until: 4, crop: 96, every: 4,
+            dev: 4, batch: 3}}
+  - name: nano_export
+    kind: builtin
+    function: export
+    depends: [nano]
+    params: {reader: "{stage:nano}/ema-4.pt", vocoder: "{stage:nano}/audio-4.pt", out: "{out}/nano-jp.bin",
+             bits: 5, calibrate: true}
+  - {name: pico, module: darian.train_echo, depends: [mix, v3],
+     args: {reader: "{stage:mix}/reader.pt", wave: "{stage:v3}/ema-6.pt", model: nano, c: 32, steps: 100,
+            until: 4, crop: 96, every: 4, dev: 4, batch: 3}}
+  - name: pico_export
+    kind: builtin
+    function: export
+    depends: [pico]
+    params: {reader: "{stage:pico}/ema-4.pt", vocoder: "{stage:pico}/audio-4.pt", out: "{out}/pico-jp.bin",
+             bits: 5, calibrate: true}
+  - name: pico_samples
+    kind: builtin
+    function: synthesize
+    depends: [pico_export]
+    params: {model: "{stage:pico_export}/pico-jp.bin", out: "{out}", limit: 2}

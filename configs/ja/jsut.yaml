@@ -1,0 +1,16 @@
+# JSUT BASIC5000 preparation. Paths can be overridden with environment variables.
+# JSUT terms: non-commercial research and personal use; redistribution of the
+# audio is not allowed. See docs/licenses.md before publishing models.
+data: ${DARIAN_DATA:-work/jsut}
+eval_sentences: configs/ja/eval_sentences.jsonl
+dataset:
+  corpus:
+    kind: jsut
+    root: ${DARIAN_DATASETS:-datasets}/jsut/jsut_ver1.1
+    subsets: [basic5000]
+  fset: full        # phone | accent | mora | full
+  seed: 1234
+  dev: 100
+  test: 100
+  trim_db: 40       # trim leading/trailing audio quieter than peak - 40 dB (keeps 0.15 s)
+  jobs: 0           # 0 = number of CPU cores - 1

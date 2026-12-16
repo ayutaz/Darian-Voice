@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@TITLE@@</title>
+<style>
+:root{--bg:#fafafa;--fg:#1d1d1f;--mute:#6e6e73;--card:#fff;--line:#d9d9de;--acc:#2d6cdf;--hi:#e8f0fe;--play:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#161618;--fg:#ececf0;--mute:#9a9aa2;--card:#202024;--line:#38383e;--acc:#7aa7ff;--hi:#243250;--play:#3d3420}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px 20px 80px;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans CJK JP","Segoe UI",Roboto,sans-serif}
+h1{font-size:22px;margin:0 0 4px}
+.notes{white-space:pre-line;color:var(--mute);margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.help{color:var(--mute);font-size:12px}
+kbd{border:1px solid var(--line);border-radius:3px;padding:0 4px;font:11px ui-monospace,Menlo,monospace}
+button,select{font:inherit;padding:2px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--acc)}button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+table{border-collapse:collapse;margin:8px 0;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:3px 10px;text-align:left;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.grp td{font-weight:600;color:var(--mute);background:var(--bg)}
+.hint{background:var(--play);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:12px 0}
+.item.cur{outline:2px solid var(--acc)}
+.item .head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.item .id{color:var(--mute);font:12px ui-monospace,Menlo,monospace}
+.item .text{font-size:17px;flex:1 1 300px}
+.rows{margin-top:6px}
+.row{display:grid;grid-template-columns:minmax(140px,220px) auto auto 1fr auto;gap:8px;align-items:center;padding:2px 6px;border-radius:6px;cursor:pointer}
+.row.sel{background:var(--hi)}.row.playing{background:var(--play)}
+.row .lab b{font-family:ui-monospace,Menlo,monospace}.row .met{color:var(--mute);font-size:12px}
+.row .key{color:var(--mute);font-size:11px;margin-right:4px}
+.glab{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:6px 0 0 6px}
+.pair{border-top:1px dashed var(--line);padding-top:4px;margin-top:4px}
+.choice{display:flex;gap:6px;padding:2px 6px}
+.vis{position:relative;margin-top:8px;border-radius:6px;overflow:hidden;background:#000;cursor:crosshair}
+.vis canvas{display:block;width:100%}.vis .wave{height:56px}.vis .spec{height:110px}
+.vis .ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.85;left:0;display:none;pointer-events:none}
+.vis .msg{position:absolute;left:8px;top:4px;color:#ddd;font-size:11px;pointer-events:none}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+<h1>@@TITLE@@</h1>
+<div class="notes">@@NOTES@@</div>
+<div class="bar">
+  <label>Mode <select id="mode"><option value="compare">Compare</option><option value="blind">Blind rating (1–5)</option><option value="ab">A/B preference</option></select></label>
+  <button id="reveal">Reveal</button><button id="exjson">Export JSON</button><button id="excsv">Export CSV</button><button id="reset">Reset</button>
+  <span id="progress" class="help"></span>
+</div>
+<div class="help"><kbd>←</kbd><kbd>→</kbd>/<kbd>1</kbd>–<kbd>9</kbd> switch system (keeps time position) · <kbd>Space</kbd> play/pause · <kbd>↑</kbd><kbd>↓</kbd>/<kbd>k</kbd><kbd>j</kbd> previous/next sentence · <kbd>p</kbd> play all · blind: <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>5</kbd> rate · A/B: <kbd>a</kbd> <kbd>b</kbd> <kbd>n</kbd> choose · click a waveform to seek</div>
+<div id="hint" class="hint" hidden>Waveforms/spectrograms need <code>--embed</code> or a local http server (e.g. <code>python -m http.server</code>); playback still works.</div>
+<div id="systems-wrap"><table id="systems"></table></div>
+<div id="summary"></div>
+</header>
+<main id="items"></main>
+<script type="application/json" id="spec">@@SPEC@@</script>
+<script>
+"use strict";
+const S = JSON.parse(document.getElementById("spec").textContent);
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "text") e.textContent = v; else if (k === "cls") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+};
+const KEY = "audio-compare:" + (S.storage_key || S.title);
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const sysById = Object.fromEntries(S.systems.map(s => [s.id, s]));
+const groups = [];
+for (const s of S.systems) if (!groups.includes(s.group || "")) groups.push(s.group || "");
+const ordered = groups.flatMap(g => S.systems.filter(s => (s.group || "") === g));
+
+// ---------- persistent state ----------
+const fresh = () => ({mode: "compare", seed: (Math.random() * 2 ** 31) >>> 0, ratings: {}, prefs: {}, revealed: false, hidden: []});
+let st = fresh();
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* storage unavailable */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } };
+
+// ---------- formatting ----------
+const fmtBytes = b => { if (b == null) return "—"; const u = ["B", "KB", "MB", "GB"]; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 2 : 1) : b) + " " + u[i]; };
+const fmtNum = v => v == null ? "—" : typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString("en-US")
+  : Math.abs(v) >= 100 ? v.toFixed(1) : String(+v.toPrecision(4))) : String(v);
+const metricText = m => m ? Object.entries(m).map(([k, v]) => k + " " + fmtNum(v)).join(" · ") : "";
+
+// ---------- seeded randomness ----------
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
+const rng = seed => () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// ---------- slots: what each item card offers, depending on the mode ----------
+const visible = s => !st.hidden.includes(s.id);
+function slotsFor(it) {
+  const avail = ordered.filter(s => it.entries[s.id]);
+  if (st.mode === "compare") return ordered.filter(visible).map(s => ({sid: s.id, group: s.group || ""}));
+  const r = rng(st.seed ^ hash(it.id));
+  if (st.mode === "blind") return shuffle(avail, r).map((s, i) => ({sid: s.id, anon: LETTERS[i % 26]})).filter(x => visible(sysById[x.sid]));
+  const pairs = [];
+  for (let i = 0; i < avail.length; i++) for (let j = i + 1; j < avail.length; j++) pairs.push([avail[i].id, avail[j].id]);
+  const maxp = S.ab_pairs_per_item || pairs.length;
+  const out = [];
+  shuffle(pairs, r).slice(0, maxp).forEach((p, k) => {
+    if (r() < 0.5) p.reverse();
+    if (!p.every(id => visible(sysById[id]))) return;
+    out.push({sid: p[0], anon: "A", pair: k, other: p[1]}, {sid: p[1], anon: "B", pair: k, other: p[0]});
+  });
+  return out;
+}
+
+// ---------- audio ----------
+const audios = new Map(), bytes = new Map(), blobUrls = new Map();
+function dataBytes(src) {
+  if (!bytes.has(src)) { const b = atob(src.slice(src.indexOf(",") + 1)), u = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); bytes.set(src, u); }
+  return bytes.get(src);
+}
+function mediaUrl(src) {
+  if (!src.startsWith("data:")) return src;
+  if (!blobUrls.has(src)) blobUrls.set(src, URL.createObjectURL(new Blob([dataBytes(src)], {type: src.slice(5, src.indexOf(";"))})));
+  return blobUrls.get(src);
+}
+function audioFor(src) {
+  if (!audios.has(src)) { const a = new Audio(); a.preload = "auto"; a.src = mediaUrl(src);
+    a.addEventListener("ended", () => onEnded(a)); audios.set(src, a); }
+  return audios.get(src);
+}
+const cur = {idx: 0, audio: null, slot: -1, seq: false};
+const sel = S.items.map(() => 0);
+let slots = [];
+
+function stop() { if (cur.audio) cur.audio.pause(); cur.audio = null; cur.seq = false; mark(); }
+function play(idx, k, time = 0, seq = false) {
+  const it = S.items[idx], s = slots[idx][k], e = s && it.entries[s.sid];
+  if (cur.audio) cur.audio.pause();
+  cur.audio = null;
+  setCurrent(idx); select(idx, k, false);
+  if (!e) { mark(); return; }
+  const a = audioFor(e.src);
+  const go = () => { try { a.currentTime = Math.min(time, (a.duration || 1e9) - 0.01); } catch (err) { /* not seekable yet */ } a.play().catch(() => {}); };
+  if (a.readyState >= 1) go(); else a.addEventListener("loadedmetadata", go, {once: true});
+  Object.assign(cur, {idx, audio: a, slot: k, seq}); mark(); tick();
+}
+function toggle() {
+  if (cur.audio && !cur.audio.paused) { cur.audio.pause(); mark(); return; }
+  if (cur.audio && cur.slot === sel[cur.idx] && cur.audio.currentTime < (cur.audio.duration || 0)) {
+    cur.audio.play().catch(() => {}); mark(); tick(); return; }
+  play(cur.idx, sel[cur.idx]);
+}
+function onEnded(a) {
+  if (a !== cur.audio) return;
+  if (cur.seq) { const it = S.items[cur.idx]; for (let k = cur.slot + 1; k < slots[cur.idx].length; k++)
+    if (it.entries[slots[cur.idx][k].sid]) return play(cur.idx, k, 0, true); }
+  cur.seq = false; mark(); phMove(cur.idx, null);
+}
+function playAll(idx) { const k = slots[idx].findIndex(s => S.items[idx].entries[s.sid]); if (k >= 0) play(idx, k, 0, true); }
+function select(idx, k, keepPlaying = true) {
+  const n = slots[idx].length; if (!n) return;
+  k = (k + n) % n;
+  if (keepPlaying && cur.audio && !cur.audio.paused && cur.idx === idx) return play(idx, k, cur.audio.currentTime);
+  sel[idx] = k; mark(); draw(idx);
+}
+function mark() {
+  document.querySelectorAll(".item").forEach(card => { const idx = +card.dataset.idx;
+    card.querySelectorAll(".row").forEach(r => { const k = +r.dataset.k, playing = cur.audio && !cur.audio.paused && cur.idx === idx && cur.slot === k;
+      r.classList.toggle("sel", sel[idx] === k); r.classList.toggle("playing", !!playing);
+      const b = r.querySelector(".pp"); if (b) b.textContent = playing ? "❚❚" : "▶"; }); });
+}
+function setCurrent(idx) {
+  if (idx !== cur.idx && cur.audio) stop();
+  cur.idx = Math.max(0, Math.min(S.items.length - 1, idx));
+  document.querySelectorAll(".item").forEach(c => c.classList.toggle("cur", +c.dataset.idx === cur.idx));
+  const it = S.items[cur.idx];  // prefetch the current sentence so switching systems is seamless
+  (slots[cur.idx] || []).forEach(s => { if (it.entries[s.sid]) audioFor(it.entries[s.sid].src); });
+}
+function tick() {
+  if (!cur.audio) return;
+  const a = cur.audio;
+  if (sel[cur.idx] === cur.slot) phMove(cur.idx, a.duration ? a.currentTime / a.duration : 0);
+  if (!a.paused) requestAnimationFrame(tick);
+}
+function phMove(idx, frac) { const ph = $(`.item[data-idx="${idx}"] .ph`); if (!ph) return;
+  ph.style.display = frac == null ? "none" : "block"; if (frac != null) ph.style.left = (frac * 100).toFixed(3) + "%"; }
+
+// ---------- visuals: decode + waveform + spectrogram ----------
+let actx = null;
+const decoded = new Map();
+function decode(src) {
+  if (!decoded.has(src)) decoded.set(src, (async () => {
+    const buf = src.startsWith("data:") ? dataBytes(src).slice().buffer
+      : await fetch(src).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); });
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const ab = await new Promise((res, rej) => actx.decodeAudioData(buf, res, rej));
+    const x = new Float32Array(ab.length);
+    for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < d.length; i++) x[i] += d[i] / ab.numberOfChannels; }
+    return {x, sr: ab.sampleRate};
+  })());
+  return decoded.get(src);
+}
+const N = 512, HALF = N / 2, LOG = Math.log2(N);
+const HANN = Float32Array.from({length: N}, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+const REV = Uint16Array.from({length: N}, (_, i) => { let r = 0; for (let b = 0; b < LOG; b++) r |= ((i >> b) & 1) << (LOG - 1 - b); return r; });
+const COS = Float32Array.from({length: HALF}, (_, i) => Math.cos(-2 * Math.PI * i / N));
+const SIN = Float32Array.from({length: HALF}, (_, i) => Math.sin(-2 * Math.PI * i / N));
+function fft(re, im) {
+  for (let i = 0; i < N; i++) { const j = REV[i]; if (j > i) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let size = 2; size <= N; size <<= 1) { const h = size >> 1, step = N / size;
+    for (let s = 0; s < N; s += size) for (let k = 0; k < h; k++) {
+      const c = COS[k * step], sn = SIN[k * step], a = s + k, b = a + h;
+      const tr = re[b] * c - im[b] * sn, ti = re[b] * sn + im[b] * c;
+      re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti; } }
+}
+const STOPS = [[0,0,4],[40,11,84],[101,21,110],[159,42,99],[212,72,66],[245,125,21],[250,193,39],[252,255,164]];
+const CMAP = Array.from({length: 256}, (_, i) => { const t = i / 255 * (STOPS.length - 1), k = Math.min(STOPS.length - 2, Math.floor(t)), f = t - k;
+  return STOPS[k].map((v, c) => Math.round(v + (STOPS[k + 1][c] - v) * f)); });
+function sizeCanvas(c) { const d = window.devicePixelRatio || 1; c.width = Math.max(1, Math.round(c.clientWidth * d)); c.height = Math.round(c.clientHeight * d); return c.getContext("2d"); }
+function drawWave(c, x) {
+  const g = sizeCanvas(c), W = c.width, H = c.height, per = x.length / W;
+  g.fillStyle = "#111"; g.fillRect(0, 0, W, H); g.fillStyle = "#7fb4ff";
+  for (let i = 0; i < W; i++) { let lo = 1, hi = -1; const a = Math.floor(i * per), b = Math.max(a + 1, Math.floor((i + 1) * per));
+    for (let j = a; j < b && j < x.length; j++) { const v = x[j]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (hi < lo) continue; g.fillRect(i, (1 - hi) * H / 2, 1, Math.max(1, (hi - lo) * H / 2)); }
+}
+function drawSpec(c, x) {
+  const g = sizeCanvas(c), W = c.width, H = c.height, img = g.createImageData(W, H);
+  const re = new Float32Array(N), im = new Float32Array(N), cols = [];
+  let mx = -1e9;
+  for (let i = 0; i < W; i++) {
+    const start = Math.round(i * Math.max(0, x.length - N) / Math.max(1, W - 1));
+    for (let j = 0; j < N; j++) { re[j] = (x[start + j] || 0) * HANN[j]; im[j] = 0; }
+    fft(re, im);
+    const col = new Float32Array(HALF);
+    for (let k = 0; k < HALF; k++) { col[k] = 10 * Math.log10(re[k] * re[k] + im[k] * im[k] + 1e-12); if (col[k] > mx) mx = col[k]; }
+    cols.push(col);
+  }
+  const RANGE = 80;
+  for (let y = 0; y < H; y++) { const k = Math.min(HALF - 1, Math.floor((1 - y / H) * HALF));
+    for (let i = 0; i < W; i++) { const v = Math.max(0, Math.min(255, Math.round((cols[i][k] - mx + RANGE) / RANGE * 255))), p = (y * W + i) * 4, rgb = CMAP[v];
+      img.data[p] = rgb[0]; img.data[p + 1] = rgb[1]; img.data[p + 2] = rgb[2]; img.data[p + 3] = 255; } }
+  g.putImageData(img, 0, 0);
+}
+async function draw(idx) {
+  const card = $(`.item[data-idx="${idx}"]`); if (!card) return;
+  const vis = $(".vis", card); if (!vis || vis.dataset.seen !== "1") return;
+  const s = slots[idx][sel[idx]], e = s && S.items[idx].entries[s.sid], msg = $(".msg", vis);
+  const key = e ? e.src : "";
+  if (vis.dataset.drawn === key) return;
+  vis.dataset.drawn = key; phMove(idx, null);
+  const name = s ? labelOf(s) : "";
+  if (!e) { msg.textContent = name + ": —"; sizeCanvas($(".wave", vis)); sizeCanvas($(".spec", vis)); return; }
+  msg.textContent = name + " (decoding…)";
+  try {
+    const {x, sr} = await decode(e.src);
+    if (vis.dataset.drawn !== key) return;
+    drawWave($(".wave", vis), x); drawSpec($(".spec", vis), x);
+    msg.textContent = `${name} · ${(x.length / sr).toFixed(2)} s · 0–${(sr / 2000).toFixed(1)} kHz`;
+  } catch (err) {
+    msg.textContent = name + ": visuals unavailable (" + (location.protocol === "file:" ? "file:// fetch blocked" : err.message) + ")";
+    $("#hint").hidden = false;
+  }
+}
+const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting) { en.target.dataset.seen = "1"; draw(+en.target.closest(".item").dataset.idx); } }), {rootMargin: "200px"}) : null;
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => document.querySelectorAll(".vis").forEach(v => {
+  v.dataset.drawn = ""; draw(+v.closest(".item").dataset.idx); }), 250); });
+
+// ---------- rendering ----------
+const blindish = () => st.mode !== "compare" && !st.revealed;
+function labelOf(s) { const real = sysById[s.sid].label; return s.anon ? (st.revealed ? s.anon + " = " + real : s.anon) : real; }
+function renderSystems() {
+  const metricKeys = [...new Set(S.systems.flatMap(s => Object.keys(s.metrics || {})))];
+  const hasDesc = S.systems.some(s => s.description);
+  const t = $("#systems"); t.textContent = "";
+  t.append(el("tr", {}, el("th", {text: "Show"}), el("th", {text: "System"}), el("th", {text: "Group"}), el("th", {cls: "n", text: "Size"}),
+    el("th", {cls: "n", text: "Params"}), el("th", {cls: "n", text: "RTF"}), ...metricKeys.map(k => el("th", {cls: "n", text: k})),
+    hasDesc ? el("th", {text: "Description"}) : null));
+  let g = null;
+  for (const s of ordered) {
+    if (groups.length > 1 && (s.group || "") !== g) { g = s.group || ""; t.append(el("tr", {cls: "grp"}, el("td", {colspan: 6 + metricKeys.length + (hasDesc ? 1 : 0), text: g || "(no group)"}))); }
+    const cb = el("input", {type: "checkbox", onchange: () => { st.hidden = cb.checked ? st.hidden.filter(x => x !== s.id) : [...st.hidden, s.id]; save(); render(); }});
+    cb.checked = visible(s);
+    t.append(el("tr", {}, el("td", {}, cb), el("td", {text: s.label, title: s.id}), el("td", {text: s.group || ""}), el("td", {cls: "n", text: fmtBytes(s.size_bytes)}),
+      el("td", {cls: "n", text: fmtNum(s.params)}), el("td", {cls: "n", text: fmtNum(s.rtf)}),
+      ...metricKeys.map(k => el("td", {cls: "n", text: fmtNum((s.metrics || {})[k])})), hasDesc ? el("td", {text: s.description || ""}) : null));
+  }
+  $("#systems-wrap").hidden = blindish();
+}
+function btn(text, on, extra = {}) { return el("button", Object.assign({text, onclick: ev => { ev.stopPropagation(); ev.currentTarget.blur(); on(); }}, extra)); }
+function renderItem(it, idx) {
+  const card = el("section", {cls: "item", "data-idx": idx, onclick: () => setCurrent(idx)});
+  card.append(el("div", {cls: "head"}, el("span", {cls: "id", text: "#" + (idx + 1) + " " + it.id}), el("span", Object.assign({cls: "text", text: it.text}, S.lang ? {lang: S.lang} : {})),
+    btn("▶ Play all", () => playAll(idx))));
+  const rows = el("div", {cls: "rows"});
+  let g = null;
+  slots[idx].forEach((s, k) => {
+    const e = it.entries[s.sid], sys = sysById[s.sid];
+    if (st.mode === "compare" && groups.length > 1 && s.group !== g) { g = s.group; rows.append(el("div", {cls: "glab", text: g || "(no group)"})); }
+    if (st.mode === "ab" && s.anon === "A") rows.append(pairBox(it, s));
+    const lab = el("span", {cls: "lab"}, el("span", {cls: "key", text: k < 9 ? String(k + 1) : ""}),
+      s.anon ? el("b", {text: s.anon}) : el("span", {text: sys.label}), s.anon && st.revealed ? el("span", {text: " = " + sys.label}) : null);
+    const row = el("div", {cls: "row", "data-k": k, onclick: ev => { ev.stopPropagation(); setCurrent(idx); select(idx, k); }}, lab);
+    if (!e) { row.append(el("span", {text: "—"}), el("span"), el("span"), el("span")); rows.append(row); return; }
+    row.append(btn("▶", () => (cur.audio && cur.idx === idx && cur.slot === k) ? toggle() : (setCurrent(idx), play(idx, k)), {cls: "pp"}));
+    row.append(blindish() ? el("span") : el("a", {href: e.src, download: e.file, text: "download", onclick: ev => ev.stopPropagation()}));
+    row.append(el("span", {cls: "met", text: blindish() ? "" : metricText((it.metrics || {})[s.sid])}));
+    if (st.mode === "blind") {
+      const box = el("span", {cls: "choice"}), r = (st.ratings[it.id] || {})[s.sid];
+      for (let v = 1; v <= 5; v++) box.append(btn(String(v), () => rate(it, s, v), {cls: r && r.rating === v ? "on" : "", title: "rate " + v}));
+      row.append(box);
+    } else row.append(el("span"));
+    rows.append(row);
+  });
+  if (st.mode === "ab" && !slots[idx].length) rows.append(el("div", {cls: "help", text: "No pairs (needs two systems with audio)."}));
+  card.append(rows);
+  const vis = el("div", {cls: "vis", title: "click to seek"}, el("canvas", {cls: "wave"}), el("canvas", {cls: "spec"}), el("div", {cls: "ph"}), el("div", {cls: "msg"}));
+  vis.addEventListener("click", ev => { ev.stopPropagation(); const s = slots[idx][sel[idx]]; if (!s || !it.entries[s.sid]) return;
+    const a = audioFor(it.entries[s.sid].src), f = (ev.clientX - vis.getBoundingClientRect().left) / vis.clientWidth;
+    play(idx, sel[idx], f * (a.duration || 0)); });
+  card.append(vis);
+  if (io) io.observe(vis); else vis.dataset.seen = "1";
+  return card;
+}
+function pairBox(it, s) {
+  const key = it.id + "|" + s.pair, p = st.prefs[key], box = el("div", {cls: "pair choice"}, el("span", {cls: "help", text: "Pair " + (s.pair + 1) + ": prefer"}));
+  for (const [c, t] of [["A", "A"], ["B", "B"], ["none", "No preference"]]) box.append(btn(t, () => prefer(it, s, c), {cls: p && p.choice === c ? "on" : ""}));
+  return box;
+}
+function rate(it, s, v) { (st.ratings[it.id] = st.ratings[it.id] || {})[s.sid] = {rating: v, anon: s.anon, ts: new Date().toISOString()}; save(); rerenderItem(it); }
+function prefer(it, s, c) {
+  const a = s.anon === "A" ? s.sid : s.other, b = s.anon === "A" ? s.other : s.sid;
+  st.prefs[it.id + "|" + s.pair] = {item: it.id, a, b, choice: c, ts: new Date().toISOString()}; save(); rerenderItem(it);
+}
+function rerenderItem(it) {
+  const idx = S.items.indexOf(it), old = $(`.item[data-idx="${idx}"]`), card = renderItem(it, idx);
+  if (old) { if (io) io.unobserve($(".vis", old)); old.replaceWith(card); }
+  card.classList.toggle("cur", idx === cur.idx); mark(); progress();
+}
+function render() {
+  document.body.classList.toggle("blind", st.mode !== "compare"); document.body.classList.toggle("revealed", st.revealed);
+  $("#mode").value = st.mode;
+  slots = S.items.map(slotsFor);
+  sel.forEach((v, i) => { sel[i] = Math.min(v, Math.max(0, slots[i].length - 1)); });
+  renderSystems();
+  if (io) io.disconnect();
+  const main = $("#items"); main.textContent = "";
+  S.items.forEach((it, i) => main.append(renderItem(it, i)));
+  setCurrent(cur.idx); mark(); progress(); summary();
+}
+
+// ---------- results ----------
+function results() {
+  const rows = [];
+  for (const [item, m] of Object.entries(st.ratings)) for (const [sid, r] of Object.entries(m))
+    rows.push({mode: "blind", item_id: item, system_id: sid, anon_label: r.anon, rating: r.rating, system_b: "", preference: "", preferred_system_id: "", timestamp: r.ts});
+  for (const p of Object.values(st.prefs))
+    rows.push({mode: "ab", item_id: p.item, system_id: p.a, anon_label: "A", rating: "", system_b: p.b, preference: p.choice,
+      preferred_system_id: p.choice === "A" ? p.a : p.choice === "B" ? p.b : "", timestamp: p.ts});
+  return rows;
+}
+function counts() {
+  let total = 0, done = 0;
+  S.items.forEach((it, i) => slots[i].forEach(s => { if (st.mode === "blind" && it.entries[s.sid]) { total++; if ((st.ratings[it.id] || {})[s.sid]) done++; }
+    if (st.mode === "ab" && s.anon === "A") { total++; if (st.prefs[it.id + "|" + s.pair]) done++; } }));
+  return {total, done};
+}
+function progress() {
+  const {total, done} = counts();
+  $("#progress").textContent = st.mode === "compare" ? "" : `${done}/${total} answered` + (st.revealed ? " · revealed" : "");
+  $("#reveal").disabled = st.mode === "compare" || st.revealed;
+}
+function summary() {
+  const box = $("#summary"); box.textContent = "";
+  if (!st.revealed) return;
+  const agg = {};
+  const A = id => (agg[id] = agg[id] || {n: 0, sum: 0, win: 0, loss: 0, tie: 0});
+  for (const m of Object.values(st.ratings)) for (const [sid, r] of Object.entries(m)) { A(sid).n++; A(sid).sum += r.rating; }
+  for (const p of Object.values(st.prefs)) { if (p.choice === "none") { A(p.a).tie++; A(p.b).tie++; }
+    else { const w = p.choice === "A" ? p.a : p.b, l = w === p.a ? p.b : p.a; A(w).win++; A(l).loss++; } }
+  const t = el("table", {}, el("tr", {}, el("th", {text: "System"}), el("th", {cls: "n", text: "Mean rating"}), el("th", {cls: "n", text: "n"}),
+    el("th", {cls: "n", text: "A/B win"}), el("th", {cls: "n", text: "loss"}), el("th", {cls: "n", text: "tie"})));
+  for (const s of ordered) { const a = agg[s.id]; if (!a) continue;
+    t.append(el("tr", {}, el("td", {text: s.label}), el("td", {cls: "n", text: a.n ? (a.sum / a.n).toFixed(2) : "—"}), el("td", {cls: "n", text: a.n}),
+      el("td", {cls: "n", text: a.win}), el("td", {cls: "n", text: a.loss}), el("td", {cls: "n", text: a.tie}))); }
+  box.append(el("h3", {text: "Results"}), t);
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], {type})), a = el("a", {href: url, download: name});
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const stem = () => (S.title.replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "") || "results") + "_results";
+const csvCell = v => { const s = String(v ?? ""); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+
+// ---------- wiring ----------
+$("#mode").addEventListener("change", ev => { stop(); st.mode = ev.target.value; save(); render(); ev.target.blur(); });
+$("#reveal").addEventListener("click", () => { const {total, done} = counts();
+  if (done < total && !confirm(`Only ${done}/${total} answered. Reveal anyway?`)) return; st.revealed = true; save(); render(); });
+$("#reset").addEventListener("click", () => { if (!confirm("Delete all ratings and preferences on this page?")) return;
+  stop(); const mode = st.mode, hidden = st.hidden; st = fresh(); st.mode = mode; st.hidden = hidden; save(); render(); });
+$("#exjson").addEventListener("click", () => download(stem() + ".json", JSON.stringify({title: S.title, exported: new Date().toISOString(),
+  seed: st.seed, mode: st.mode, revealed: st.revealed, results: results()}, null, 2), "application/json"));
+$("#excsv").addEventListener("click", () => { const cols = ["mode", "item_id", "system_id", "anon_label", "rating", "system_b", "preference", "preferred_system_id", "timestamp"];
+  download(stem() + ".csv", "﻿" + [cols.join(","), ...results().map(r => cols.map(c => csvCell(r[c])).join(","))].join("\r\n") + "\r\n", "text/csv"); });
+document.addEventListener("keydown", ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(ev.target.tagName)) return;
+  const idx = cur.idx, it = S.items[idx], s = slots[idx][sel[idx]];
+  const digit = /^Digit([1-9])$/.exec(ev.code);
+  let used = true;
+  if (ev.key === " ") toggle();
+  else if (ev.key === "ArrowRight" || ev.key === "l") select(idx, sel[idx] + 1);
+  else if (ev.key === "ArrowLeft" || ev.key === "h") select(idx, sel[idx] - 1);
+  else if (ev.key === "ArrowDown" || ev.key === "j" || ev.key === "ArrowUp" || ev.key === "k") {
+    const next = Math.max(0, Math.min(S.items.length - 1, idx + (ev.key === "ArrowDown" || ev.key === "j" ? 1 : -1)));
+    setCurrent(next); $(`.item[data-idx="${next}"]`).scrollIntoView({block: "nearest", behavior: "smooth"}); }
+  else if (digit && ev.shiftKey) { if (st.mode === "blind" && s && +digit[1] <= 5 && it.entries[s.sid]) rate(it, s, +digit[1]); }
+  else if (digit) { if (+digit[1] <= slots[idx].length) select(idx, +digit[1] - 1); }
+  else if (ev.key === "p") playAll(idx);
+  else if (st.mode === "ab" && s && /^[abn]$/.test(ev.key)) prefer(it, s, ev.key === "n" ? "none" : ev.key.toUpperCase());
+  else used = false;
+  if (used) ev.preventDefault();
+});
+render();
+</script>
+</body>
+</html>

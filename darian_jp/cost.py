@@ -10,9 +10,9 @@ storage, bandwidth and idle time are billed separately by vast.ai.
 """
 
 import json
-from itertools import pairwise
 import os
 from argparse import ArgumentParser
+from itertools import pairwise
 from pathlib import Path
 
 from .config import load

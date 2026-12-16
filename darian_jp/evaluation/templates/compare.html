@@ -191,14 +191,22 @@ function phMove(idx, frac) { const ph = $(`.item[data-idx="${idx}"] .ph`); if (!
   ph.style.display = frac == null ? "none" : "block"; if (frac != null) ph.style.left = (frac * 100).toFixed(3) + "%"; }
 
 // ---------- visuals: decode + waveform + spectrogram ----------
-let actx = null;
+const ctxs = {};
+const wavRate = buf => { const v = new DataView(buf);  // native rate of a RIFF/WAVE file, else 0
+  return buf.byteLength > 28 && v.getUint32(0) === 0x52494646 && v.getUint32(8) === 0x57415645 ? v.getUint32(24, true) : 0; };
+function ctxFor(sr) {  // decode at the file's own rate so the spectrogram axis is honest
+  const key = sr || "rt";
+  if (!ctxs[key]) { const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    try { ctxs[key] = sr && Off ? new Off(1, 1, sr) : null; } catch (e) { ctxs[key] = null; }
+    ctxs[key] = ctxs[key] || ctxs.rt || (ctxs.rt = new (window.AudioContext || window.webkitAudioContext)()); }
+  return ctxs[key];
+}
 const decoded = new Map();
 function decode(src) {
   if (!decoded.has(src)) decoded.set(src, (async () => {
     const buf = src.startsWith("data:") ? dataBytes(src).slice().buffer
       : await fetch(src).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); });
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const ab = await new Promise((res, rej) => actx.decodeAudioData(buf, res, rej));
+    const ab = await new Promise((res, rej) => ctxFor(wavRate(buf)).decodeAudioData(buf, res, rej));
     const x = new Float32Array(ab.length);
     for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < d.length; i++) x[i] += d[i] / ab.numberOfChannels; }
     return {x, sr: ab.sampleRate};

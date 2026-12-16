@@ -43,7 +43,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-__all__ = ["build_page", "spec_from_directory", "load_spec", "validate_spec", "render_html", "main"]
+__all__ = ["build_page", "load_spec", "main", "render_html", "spec_from_directory", "validate_spec"]
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "compare.html"
 AUDIO_SUFFIXES = (".wav", ".flac", ".mp3", ".ogg")

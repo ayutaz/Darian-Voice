@@ -69,6 +69,42 @@
 - Pico-JP のパラメータ: reader 44,103 + vocoder 16,498 = 60,601（日本語は英語の発音モデル 31,580 が不要）。
 - G2P 辞書（pyopenjtalk-plus の NAIST-JDIC）: 103,311,141 B。モデル本体の約 2,000 倍。
 
+## EXP-004 GPU で Reader が発散する原因（完了・実測）
+
+- 目的: vast.ai RTX 3090 で Clear-JP の r1 が step 5,000 前後から発散した（pitch 損失 0.22 → 449）原因の特定。
+- 環境: torch 2.7.1+cu128、RTX 3090、JSUT BASIC5000、r1 の設定（seed 93271、until 7000）。
+- 切り分け（同じ設定で r1 を 7,000 step）:
+
+| 条件 | step 3,000 の pitch | step 5,000 | step 6,000 |
+| --- | ---: | ---: | ---: |
+| CUDA（TF32 なし） | 0.516 | 31.4 | 84.8 |
+| CUDA（TF32 なし、SDPA を math に固定） | 0.240 | 15.0 | 51.7 |
+| CPU 6 スレッド | 0.226 | 0.221 | 0.216 |
+| **CUDA（修正後）** | 0.227 | 0.221 | 0.214 |
+
+- 同じ重み・同じバッチ・teach=0 で CPU と CUDA を比べると、順伝播は 1.5e-6 で一致したが、勾配は最大 28% 食い違った。
+  演算ごとの比較で `F.avg_pool1d(..., count_include_pad=False)` の逆伝播だけが 92% 食い違い、
+  CUDA では float64 の `gradcheck` にも形によって不合格（CPU は全て合格）。
+- 対策: `darian/pool.py`。CUDA かつ stride 1・`count_include_pad=False` のときだけ、窓ごとの和を有効数で割る同じ計算に置き換えた。
+  CPU は `F.avg_pool1d` をそのまま呼ぶので英語の出力は変わらない（回帰テスト通過）。
+  対象: `reader.smooth`、`critic.py`、`train_vocoder.py`、`train_detail.py`、`rhythm.py`。修正後の勾配差は 1.3e-6。
+- 影響: 修正前の GPU 学習（Reader と Vocoder の v1〜v3）は破棄した（`/workspace/runs/_clear_avgpool_bug` に退避）。
+
+## EXP-005 G2P の比較（jsut-label を正解、完了・実測）
+
+- 目的: Open JTalk（pyopenjtalk-plus 0.4.1.post10）と Google Mecari（pymecari 0.1.0、`prons_pitch`）のどちらが正確か。
+- 正解: jsut-label `e2e_symbol/phoneme.yaml`（人手で確認した音素とアクセント、CC-BY-SA 4.0）。無声化は比べない。
+- 道具: `python -m darian_jp.experiments.g2p_compare --data ... --reference phoneme.yaml`
+
+| G2P | 文の完全一致 | 音素の完全一致 | 音素誤り率 | 韻律記号誤り率 |
+| --- | ---: | ---: | ---: | ---: |
+| Open JTalk | 13.8% | 80.6% | 1.10% | 15.8% |
+| Mecari | 59.4% | 90.7% | 0.47% | 4.1% |
+
+- 注意: Mecari の学習データは非公開で、JSUT を含むなら過大評価になる。pymecari の難読文セットでは Mecari が最下位。
+- 判断: 学習の入力は人手ラベル（`configs/ja/clear_label.yaml`）、推論の G2P は Mecari を試す。Open JTalk 版（`clear.yaml`）と比べる。
+  jsut-label には無声化が無いので、ラベル版の声では推論時に無声化母音を有声に戻す（`devoice: false`）。
+
 ---
 
 ## 計画中の実験
@@ -83,3 +119,4 @@
 | JA-F | 帯域別分析 0–500 / 500–2k / 2–4k / 4–8k / 8–12k Hz | JA-A | `python -m darian_jp.experiments.band_analysis` |
 | JA-G | 特徴量セット phone / accent / mora / full のアブレーション | Clear-JP | `dataset.fset` を変えた設定 |
 | JA-H | CER（kotoba-whisper v2.0）と人手 MOS（比較ページのブラインドテスト） | Clear-JP | `darian_jp.evaluate --asr` |
+| JA-I | 学習入力: Open JTalk / 人手ラベル / Mecari（`clear.yaml` / `clear_label.yaml` / `clear_mecari.yaml`） | EXP-005 | 実行中（clear、clear_label） |

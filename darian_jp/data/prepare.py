@@ -146,7 +146,7 @@ def prepare(cfg, limit=None, jobs=None, log=print):
     (out / "cond").mkdir(exist_ok=True)
     fset = data.get("fset", "full")
     trim = data.get("trim_db", 40)
-    jobs = jobs or int(data.get("jobs") or 0) or max(1, (os.cpu_count() or 2) - 1)
+    jobs = jobs or int(data.get("jobs") or 0) or max(1, available_cpus() - 1)
     start = time.monotonic()
 
     rows = corpus.read(data["corpus"])
@@ -256,6 +256,36 @@ def _frontend_version():
         return "unknown"
 
 
+def available_cpus():
+    """CPUs this process may use: affinity and the cgroup CPU quota (containers
+    such as vast.ai often show every host CPU but allow only a share)."""
+    n = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota != "max":
+            n = min(n, max(1, int(int(quota) / int(period))))
+    except (OSError, ValueError):
+        try:
+            quota = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us").read_text())
+            period = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read_text())
+            if quota > 0:
+                n = min(n, max(1, quota // period))
+        except (OSError, ValueError):
+            pass
+    return max(1, n)
+
+
+def _single_thread():
+    """Worker initializer: one torch thread per process, so N workers do not
+    start N x CPUs threads (which hits the container's thread limit)."""
+    try:
+        import torch
+
+        torch.set_num_threads(1)
+    except ImportError:
+        pass
+
+
 def _parallel(fn, todo, jobs, log):
     if not todo:
         return
@@ -265,10 +295,25 @@ def _parallel(fn, todo, jobs, log):
             if n % 250 == 0:
                 log(f"  {n}/{len(todo)}")
         return
-    with ProcessPoolExecutor(jobs) as pool:
-        for n, _ in enumerate(pool.map(fn, todo, chunksize=4)):
-            if n % 250 == 0:
-                log(f"  {n}/{len(todo)}")
+    import multiprocessing
+
+    # Spawned workers start clean interpreters that inherit this environment, so
+    # numpy's BLAS pool is created with one thread when they import it.
+    names = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+    saved = {k: os.environ.get(k) for k in names}
+    os.environ.update(dict.fromkeys(names, "1"))
+    try:
+        ctx = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(jobs, mp_context=ctx, initializer=_single_thread) as pool:
+            for n, _ in enumerate(pool.map(fn, todo, chunksize=4)):
+                if n % 250 == 0:
+                    log(f"  {n}/{len(todo)}")
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
 def statistics(records, lengths):

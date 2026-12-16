@@ -26,3 +26,14 @@ start=$(date +%s)
   "$DARIAN_PYTHON" -m darian_jp.train --config "$config" --stage all --device "$device"
 py -m darian_jp.status --config "$config" | tee -a "$logfile"
 log "smoke test passed in $(($(date +%s) - start)) s"
+
+# Compare seconds per step on GPU and CPU with the real batch sizes. Skip with DARIAN_SKIP_SPEED=1.
+if [[ "${DARIAN_SKIP_SPEED:-0}" != 1 ]]; then
+  speed="$DARIAN_ARTIFACTS/speed-$(timestamp).json"
+  mkdir -p "$DARIAN_ARTIFACTS"
+  devices=(cpu)
+  [[ "$device" != cpu ]] && devices=("$device" cpu)
+  log "measuring seconds per step on ${devices[*]} -> $speed"
+  py -m darian_jp.speed --data "$DARIAN_SMOKE_DATA" --devices "${devices[@]}" --out "$speed" | tee -a "$logfile" \
+    || warn "speed comparison failed (the smoke test itself passed)"
+fi

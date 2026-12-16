@@ -3,7 +3,7 @@
 # the resulting model is meaningless.
 extends: smoke.yaml
 name: smoke_local
-data: ${DARIAN_DATA:-work/smoke_data}
+data: ${DARIAN_LOCAL_SMOKE_DATA:-work/smoke_data}
 runs: ${DARIAN_RUNS:-runs}
 device: cpu
 dataset:

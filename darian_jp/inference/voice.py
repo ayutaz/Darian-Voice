@@ -33,14 +33,15 @@ def _sidecar(*paths):
 
 
 class JapaneseVoice:
-    def __init__(self, reader, vocoder, profiles, fset="full"):
+    def __init__(self, reader, vocoder, profiles, fset="full", g2p="openjtalk"):
         self.reader = reader.eval()
         self.vocoder = vocoder.eval()
         self.profiles = profiles
         self.fset = fset
+        self.g2p = g2p
 
     @classmethod
-    def from_checkpoints(cls, reader, vocoder, fset=None):
+    def from_checkpoints(cls, reader, vocoder, fset=None, g2p=None):
         reader, vocoder = Path(reader), Path(vocoder)
         net = load(reader, make_reader)
         audio = load(vocoder, lambda model, **_: make_vocoder(model))
@@ -48,10 +49,10 @@ class JapaneseVoice:
         meta = _sidecar(
             reader.with_suffix(".json"), reader.parent / "frontend.json", reader.parent.parent / "frontend.json"
         )
-        return cls(net, audio, profiles, fset or meta.get("fset", "full"))
+        return cls(net, audio, profiles, fset or meta.get("fset", "full"), g2p or meta.get("g2p", "openjtalk"))
 
     @classmethod
-    def packed(cls, path, fset=None):
+    def packed(cls, path, fset=None, g2p=None):
         from darian.pack import unpack
 
         path = Path(path)
@@ -59,19 +60,19 @@ class JapaneseVoice:
         meta = _sidecar(path.with_suffix(".json"))
         if meta.get("lang", "ja") != "ja":
             raise ValueError(f"{path} is not a Japanese voice")
-        return cls(reader, vocoder, profiles, fset or meta.get("fset", "full"))
+        return cls(reader, vocoder, profiles, fset or meta.get("fset", "full"), g2p or meta.get("g2p", "openjtalk"))
 
     @classmethod
-    def open(cls, model, vocoder=None, fset=None):
+    def open(cls, model, vocoder=None, fset=None, g2p=None):
         """Open a packed voice, or a reader and vocoder checkpoint pair."""
         if vocoder:
-            return cls.from_checkpoints(model, vocoder, fset)
-        return cls.packed(model, fset)
+            return cls.from_checkpoints(model, vocoder, fset, g2p)
+        return cls.packed(model, fset, g2p)
 
     def symbols(self, text=None, phonemes=None):
         if phonemes is not None:
             return phonemes, {}
-        return g2p(text)
+        return g2p(text, backend=self.g2p)
 
     @torch.inference_mode()
     def synthesize(

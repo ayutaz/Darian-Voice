@@ -89,3 +89,29 @@ def test_g2p_accent_contrast():
     assert " ! " in s and s.endswith("!")
     tok, _, _, _ = encode(s)
     assert all(t < 76 for t in tok)
+
+
+def test_unknown_backend_is_rejected():
+    import pytest
+
+    from darian_jp.frontend.g2p import g2p
+
+    with pytest.raises(ValueError):
+        g2p("こんにちは。", backend="nope")
+
+
+def test_mecari_backend_symbols_are_known():
+    import pytest
+
+    pytest.importorskip("pymecari")
+    from darian_jp.frontend.g2p import g2p
+    from darian_jp.frontend.prosody import encode
+
+    try:
+        symbols, info = g2p("東京へ行きます。何人ですか？フューチャーとクォーツ！", backend="mecari")
+    except Exception as error:  # model download needs the network on first use
+        pytest.skip(f"Mecari model unavailable: {error}")
+    assert info["backend"] == "mecari"
+    assert symbols.startswith("^ ") and symbols.endswith(" !")
+    tokens, stress, features, _ = encode(symbols, "full")
+    assert len(tokens) == len(stress) == len(features)

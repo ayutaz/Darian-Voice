@@ -25,11 +25,12 @@ def main():
     p.add_argument("--seed", type=int, default=73)
     p.add_argument("--style", default="neutral", help="Only meaningful if the voice was trained with style labels")
     p.add_argument("--fset", help="Override the feature set")
+    p.add_argument("--g2p", choices=["openjtalk", "mecari"], help="Override the G2P backend recorded with the voice")
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--verbose", action="store_true")
     a = p.parse_args()
     torch.set_num_threads(a.threads)
-    voice = JapaneseVoice.open(a.model, a.vocoder, a.fset)
+    voice = JapaneseVoice.open(a.model, a.vocoder, a.fset, a.g2p)
     wave, info = voice.synthesize(a.text, a.phonemes, a.speed, a.pause, a.style, a.seed)
     info["timing"]["wav_ms"] = write_wav(a.output, wave)
     if a.verbose:

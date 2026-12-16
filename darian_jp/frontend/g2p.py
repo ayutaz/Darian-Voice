@@ -71,19 +71,49 @@ def _extract(text):
     return pyopenjtalk.extract_fullcontext(text)
 
 
-def g2p(text, extract=_extract):
+BACKENDS = ("openjtalk", "mecari")
+_ANALYZER = []
+
+
+def _mecari(text):
+    """``(symbols, question)`` for one sentence from Google Mecari (pymecari).
+
+    pymecari predicts the reading and the accent phrases and nuclei, and writes
+    the same ESPnet prosody symbols as :func:`labels_to_symbols`. Mecari does
+    not predict vowel devoicing; pymecari's rule of thumb fills it in.
+    """
+    if not _ANALYZER:
+        import pymecari
+
+        _ANALYZER.append(pymecari.Analyzer("prons_pitch"))
+    from pymecari.phonemes import to_prosody_symbols
+
+    seq = to_prosody_symbols(_ANALYZER[0].analyze(text), style="espnet", n_variants=False, devoice=True, extended=True)
+    end = seq[-1] if seq and seq[-1] in ("$", "?", "?!", "?.", "?~") else "$"
+    body = [x for x in seq if x not in ("^", "$", "?", "?!", "?.", "?~")]
+    return body, end.startswith("?")
+
+
+def g2p(text, extract=_extract, backend="openjtalk"):
     """Convert Japanese text to a prosody symbol string.
 
-    Returns ``(symbols, info)`` where ``info`` lists the normalized text, the
-    sentences and the characters removed by normalization.
+    ``backend`` is ``openjtalk`` (pyopenjtalk-plus full-context labels) or
+    ``mecari`` (Google Mecari through pymecari). Returns ``(symbols, info)``
+    where ``info`` lists the normalized text, the sentences and the characters
+    removed by normalization.
     """
+    if backend not in BACKENDS:
+        raise ValueError(f"Unknown G2P backend {backend!r}; use one of {', '.join(BACKENDS)}")
     normalized, removed = clean(text)
     parts = sentences(normalized)
     symbols = ["^"]
     used = []
     for body, mark in parts:
         ending = {"$": "。", "?": "？", "!": "！"}[mark]
-        seq, question = labels_to_symbols(extract(body + ending))
+        if backend == "mecari":
+            seq, question = _mecari(body + ending)
+        else:
+            seq, question = labels_to_symbols(extract(body + ending))
         if not any(s not in ("_", "#", "[", "]") for s in seq):
             continue
         if question and mark == "$":
@@ -95,7 +125,7 @@ def g2p(text, extract=_extract):
     if not used:
         raise ValueError(f"No pronounceable Japanese text: {text!r}")
     symbols.append(used[-1][1])
-    return " ".join(symbols), {"normalized": normalized, "sentences": used, "removed": removed}
+    return " ".join(symbols), {"normalized": normalized, "sentences": used, "removed": removed, "backend": backend}
 
 
 def kana_to_symbols(text):

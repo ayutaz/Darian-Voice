@@ -145,6 +145,7 @@ def prepare(cfg, limit=None, jobs=None, log=print):
     (out / "audio").mkdir(parents=True, exist_ok=True)
     (out / "cond").mkdir(exist_ok=True)
     fset = data.get("fset", "full")
+    backend = data.get("g2p", "openjtalk")
     trim = data.get("trim_db", 40)
     jobs = jobs or int(data.get("jobs") or 0) or max(1, available_cpus() - 1)
     start = time.monotonic()
@@ -156,7 +157,7 @@ def prepare(cfg, limit=None, jobs=None, log=print):
 
     cache_path = out / "g2p.json"
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.is_file() else {}
-    tag = _digest({"version": VERSION, "frontend": _frontend_version()})
+    tag = _digest({"version": VERSION, "frontend": _frontend_version(backend), "g2p": backend})
     if cache.get("_tag") != tag:
         cache = {"_tag": tag}
     failures = []
@@ -165,7 +166,7 @@ def prepare(cfg, limit=None, jobs=None, log=print):
         key = r["text"]
         if key not in cache:
             try:
-                symbols, info = g2p(r["text"])
+                symbols, info = g2p(r["text"], backend=backend)
                 cache[key] = {"symbols": symbols, "removed": info["removed"]}
             except Exception as error:  # noqa: BLE001 - report and skip the sentence
                 failures.append({"i": r["i"], "error": str(error)})
@@ -230,6 +231,8 @@ def prepare(cfg, limit=None, jobs=None, log=print):
     stats.update(
         version=VERSION,
         fset=fset,
+        g2p=backend,
+        frontend=_frontend_version(backend),
         trim_db=trim,
         failures=failures,
         rejected=rejected,
@@ -245,11 +248,13 @@ def prepare(cfg, limit=None, jobs=None, log=print):
     return stats
 
 
-def _frontend_version():
+def _frontend_version(backend="openjtalk"):
     try:
         import importlib.util
         from importlib.metadata import version
 
+        if backend == "mecari":
+            return f"pymecari {version('pymecari')} prons_pitch"
         onnx = importlib.util.find_spec("onnxruntime") is not None
         return f"{version('pyopenjtalk-plus')}+onnx={onnx}"
     except Exception:  # noqa: BLE001

@@ -42,8 +42,9 @@ def mix(pipe, name, previous, final, out, shares=None, default=0.05):
 
 def frontend_info(pipe):
     stats = pipe.data / "stats.json"
-    fset = json.loads(stats.read_text()).get("fset", "full") if stats.is_file() else "full"
-    return {"lang": "ja", "fset": fset, "data": str(pipe.data)}
+    info = json.loads(stats.read_text()) if stats.is_file() else {}
+    backend = info.get("g2p") or pipe.cfg.get("dataset", {}).get("g2p", "openjtalk")
+    return {"lang": "ja", "fset": info.get("fset", "full"), "g2p": backend, "data": str(pipe.data)}
 
 
 def export(pipe, name, reader, vocoder, out, bits=5, calibrate=False, takes=None, breath=None):
@@ -69,8 +70,12 @@ def synthesize(pipe, name, out, reader=None, vocoder=None, model=None, sentences
     from ..data.prepare import load_sentences
     from ..inference.voice import JapaneseVoice, write_wav
 
-    fset = frontend_info(pipe)["fset"]
-    voice = JapaneseVoice.open(model, fset=fset) if model else JapaneseVoice.from_checkpoints(reader, vocoder, fset)
+    info = frontend_info(pipe)
+    fset, backend = info["fset"], info["g2p"]
+    if model:
+        voice = JapaneseVoice.open(model, fset=fset, g2p=backend)
+    else:
+        voice = JapaneseVoice.from_checkpoints(reader, vocoder, fset, g2p=backend)
     rows = load_sentences(sentences or pipe.cfg.get("eval_sentences", "configs/ja/eval_sentences.jsonl"))
     if limit:
         rows = rows[: int(limit)]

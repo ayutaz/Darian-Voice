@@ -1,6 +1,8 @@
 import numpy as np
 import torch
 
+from .pool import avg_pool1d
+
 STYLES = [
     "neutral",
     "worried",
@@ -152,7 +154,7 @@ def emphasize(t, s, lengths, p, expression):
         pos += n
     j = torch.arange(len(p))
     lead = p[(j + 2).clamp_max(len(p) - 1), 4] - p[(j - 2).clamp_min(0), 4]
-    slow = torch.nn.functional.avg_pool1d(pitch[None], 13, 1, 6, count_include_pad=False)[0]
+    slow = avg_pool1d(pitch[None], 13, 1, 6, count_include_pad=False)[0]
     motion = marks + rise * lead + contrast * (pitch - slow)
     p[:, 0] = center + (spread * (pitch - center) + motion).clamp(-1.58, 1.78)
     p[:, 4] += 0.16 * marks

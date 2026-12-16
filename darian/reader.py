@@ -5,12 +5,13 @@ from torch import nn
 from torch.nn import functional as F
 
 from .features import restored
+from .pool import avg_pool1d
 from .rhythm import NFEAT, STYLES, emphasize, inflect, nasal, onset, timing
 from .vocoder import Mixer
 
 
 def smooth(x, win=5):
-    return F.avg_pool1d(x.transpose(1, 2), win, 1, win // 2, count_include_pad=False).transpose(1, 2)
+    return avg_pool1d(x.transpose(1, 2), win, 1, win // 2, count_include_pad=False).transpose(1, 2)
 
 
 def gather(x, idx):

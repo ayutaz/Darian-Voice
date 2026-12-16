@@ -2,10 +2,10 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.nn.functional import avg_pool1d
 
 from .dataset import TextClips, collate
 from .detail import Detail
+from .pool import avg_pool1d
 from .reader import make_reader, smooth
 from .say import load
 from .trainer import parser, run

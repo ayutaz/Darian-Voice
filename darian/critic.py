@@ -5,6 +5,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .features import HOP
+from .pool import avg_pool1d
 from .precision import full, spec
 
 
@@ -49,7 +50,7 @@ class Wave(nn.Module):
     def forward(self, x):
         x = x * 3.2
         z = spec(x, 512, 96).abs().clamp_min(1.0e-5).log()
-        a = F.avg_pool1d(z, 9, 1, 4, count_include_pad=False)
+        a = avg_pool1d(z, 9, 1, 4, count_include_pad=False)
         out = [self.spectrum(torch.stack((z * 0.28, (z - a) * 0.65), 1))]
         for d, p in zip(self.periods, [5, 11], strict=True):
             out.append(periodic(d, x, p))
@@ -73,7 +74,7 @@ class Phase(nn.Module):
             advance = advance * self.rotation[: phase.size(-1)]
             delay = phase * F.pad(phase[:, :, :-1], (1, 0)).conj()
             log = (level + 1e-4).log()
-            base = F.avg_pool1d(log, 11, 1, 5, count_include_pad=False)
+            base = avg_pool1d(log, 11, 1, 5, count_include_pad=False)
             planes = torch.stack(
                 [log * 0.23, (log - base) * 0.6, advance.real, advance.imag, delay.real, delay.imag], 1
             )

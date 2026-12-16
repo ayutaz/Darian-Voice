@@ -3,11 +3,11 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.nn import functional as F
 
 from .critic import Game, Phase, Wave
 from .dataset import Clips, collate, prepare, read
 from .features import RATE, restored
+from .pool import avg_pool1d
 from .precision import cached, exact, spec
 from .reader import make_reader
 from .say import load
@@ -62,7 +62,7 @@ def distort(x, amt):
     eps = torch.randn_like(x)
     q = x.clone()
     s = x[:, :, :80]
-    smooth = F.avg_pool1d(s.transpose(1, 2), 3, stride=1, padding=1, count_include_pad=False).transpose(
+    smooth = avg_pool1d(s.transpose(1, 2), 3, stride=1, padding=1, count_include_pad=False).transpose(
         1, 2
     )
     q[:, :, :80] = s + amp * (0.64 * (smooth - s) + 0.26 * eps[:, :, :80])

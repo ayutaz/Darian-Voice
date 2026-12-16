@@ -125,8 +125,22 @@ else
   : >"$constraints"
 fi
 
+# uv does not count packages inherited through --system-site-packages as
+# installed, so with the image's torch (e.g. 2.7.1+cu128, absent from PyPI) the
+# constraint cannot be resolved. Drop torch from resolution with an override
+# whose marker never matches; the inherited torch stays importable.
+overrides="$DARIAN_CACHE/torch-override.txt"
+: >"$overrides"
+if [[ -n "$system_python" && -z "$torch_index" ]] && has_torch &&
+  ! "$DARIAN_PYTHON" -c 'import torch, sys; sys.exit(0 if sys.prefix in torch.__file__ else 1)' >/dev/null 2>&1; then
+  log "keeping the image's torch; excluding torch from dependency resolution"
+  printf 'torch ; sys_platform == "never"\n' >"$overrides"
+  : >"$constraints"
+fi
+
 log "installing project (editable) with extras train,listen,ja,eval,dev"
-(cd "$DARIAN_PROJECT" && uv pip install --python "$DARIAN_PYTHON" -c "$constraints" -e ".[train,listen,ja,eval,dev]")
+(cd "$DARIAN_PROJECT" && uv pip install --python "$DARIAN_PYTHON" -c "$constraints" --override "$overrides" \
+  -e ".[train,listen,ja,eval,dev]")
 
 # --- CUDA test ---------------------------------------------------------------
 log "running torch test on $DARIAN_DEVICE"

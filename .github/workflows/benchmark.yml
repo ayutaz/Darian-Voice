@@ -1,0 +1,79 @@
+# Manual English baseline benchmark on a hosted CPU runner (never GPU, no secrets).
+# Runs benchmarks/english/run_baseline.py and uploads everything it writes.
+# Hosted runner timings are noisy; treat them as rough reference numbers only.
+name: Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        description: "Extra arguments for run_baseline.py"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  english:
+    name: English baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BENCHMARK_OUTPUT: benchmark-output
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for benchmark script
+        id: check
+        run: |
+          mkdir -p "$BENCHMARK_OUTPUT"
+          if [ -f benchmarks/english/run_baseline.py ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Benchmark skipped::benchmarks/english/run_baseline.py does not exist yet."
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.check.outputs.present == 'true'
+        with:
+          enable-cache: true
+          python-version: "3.12"
+          activate-environment: true
+      - name: Install CPU torch
+        if: steps.check.outputs.present == 'true'
+        run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install package with extras
+        if: steps.check.outputs.present == 'true'
+        run: uv pip install -e ".[train,listen,ja,eval,dev]"
+      - name: Record machine info
+        if: steps.check.outputs.present == 'true'
+        run: |
+          {
+            echo "runner: ${{ runner.os }} ${{ runner.arch }}"
+            echo "commit: ${GITHUB_SHA}"
+            nproc
+            lscpu
+            free -h
+          } > "$BENCHMARK_OUTPUT/machine.txt"
+      - name: Run baseline
+        if: steps.check.outputs.present == 'true'
+        env:
+          EXTRA_ARGS: ${{ inputs.args }}
+        run: |
+          set -o pipefail
+          # EXTRA_ARGS is intentionally word-split into separate arguments.
+          # shellcheck disable=SC2086
+          python benchmarks/english/run_baseline.py $EXTRA_ARGS 2>&1 | tee "$BENCHMARK_OUTPUT/run.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-english-${{ github.run_id }}
+          path: |
+            benchmark-output/
+            benchmarks/english/results/
+          if-no-files-found: warn
+          retention-days: 30

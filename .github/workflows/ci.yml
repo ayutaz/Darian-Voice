@@ -1,0 +1,64 @@
+# Continuous integration: lint and unit tests on CPU only (never GPU, no secrets).
+#
+# Windows decision: the Windows pytest job runs with `continue-on-error: true`.
+# pyworld (extra "train") and pyopenjtalk-plus (extra "ja") ship C/C++ extensions;
+# when no prebuilt wheel exists for the runner's Python, they must be compiled with
+# MSVC/CMake, which is slow and fragile on hosted runners. Training and the native
+# build target Linux/macOS (vast.ai instances and developer Macs), so a Windows
+# failure is reported but does not block merges. Linux and macOS are required.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ruff:
+    name: ruff check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Lint
+        run: uvx ruff check .
+
+  pytest:
+    name: pytest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    # See the Windows decision at the top of this file.
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+          activate-environment: true
+      - name: Install CPU torch (Linux/Windows)
+        if: runner.os != 'macOS'
+        run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install package with extras
+        run: uv pip install -e ".[train,listen,ja,eval,dev]"
+      - name: Show versions
+        run: python -c "import sys, torch; print(sys.version); print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
+      - name: Run unit tests
+        # Regression tests have their own workflow (regression.yml).
+        run: python -m pytest tests --ignore=tests/regression -q

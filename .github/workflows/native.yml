@@ -1,0 +1,54 @@
+# Build the English native binary (Pico), synthesize one sentence and upload the WAV.
+# CPU only, no secrets.
+name: Native
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: native pico (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+          activate-environment: true
+      - name: Install CPU torch (Linux)
+        if: runner.os == 'Linux'
+        run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install package
+        run: uv pip install -e .
+      - name: Show compiler
+        run: c++ --version
+      - name: Build native binary
+        run: python -m darian.native pico pico
+      - name: Synthesize one sentence
+        run: |
+          ./pico -o sample.wav -- "The light is on."
+          ls -l sample.wav
+          test -s sample.wav
+      - name: Benchmark one sentence
+        run: ./pico --bench -- "The light is on."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-pico-${{ matrix.os }}
+          path: sample.wav
+          if-no-files-found: error
+          retention-days: 14

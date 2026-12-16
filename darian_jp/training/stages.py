@@ -118,7 +118,7 @@ def reconstruct(pipe, name, vocoder, out, split="test", count=20, seed=73):
             a, b = mel(y[:n]), mel(w[:n])
             report.append({"i": r["i"], "mel_l1": float((a - b).abs().mean()), "seconds": n / RATE})
     summary = {"split": split, "count": len(report), "mel_l1": float(np.mean([x["mel_l1"] for x in report]))}
-    (out / "metrics.json").write_text(json.dumps({"summary": summary, "items": report}, indent=1))
+    (out / "reconstruct.json").write_text(json.dumps({"summary": summary, "items": report}, indent=1))
 
 
 def prepare(pipe, name, limit=None):

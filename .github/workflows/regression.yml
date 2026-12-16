@@ -1,0 +1,47 @@
+# English regression tests (tests/regression). Skips with a notice if the
+# directory does not exist yet. CPU only, no secrets.
+name: Regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  english:
+    name: English regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for regression tests
+        id: check
+        run: |
+          if [ -d tests/regression ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Regression skipped::tests/regression does not exist yet; nothing to run."
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.check.outputs.present == 'true'
+        with:
+          enable-cache: true
+          python-version: "3.12"
+          activate-environment: true
+      - name: Install CPU torch
+        if: steps.check.outputs.present == 'true'
+        run: uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install package with extras
+        if: steps.check.outputs.present == 'true'
+        run: uv pip install -e ".[train,listen,ja,eval,dev]"
+      - name: Run regression tests
+        if: steps.check.outputs.present == 'true'
+        run: python -m pytest tests/regression -v

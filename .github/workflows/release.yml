@@ -1,0 +1,38 @@
+# Manual release build: sdist and wheel uploaded as a workflow artifact.
+# Nothing is published anywhere; no secrets are used.
+name: Release build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build sdist and wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Build
+        run: uv build --out-dir dist
+      - name: List contents
+        run: |
+          ls -l dist
+          for f in dist/*.whl; do python -m zipfile -l "$f" | tail -n 20; done
+          for f in dist/*.tar.gz; do tar -tzf "$f" | tail -n 20; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,133 @@
+# Darian-Voice-jp
+
+Ultra-light Japanese text-to-speech built on
+[Darian](https://github.com/AustinAWay/Darian-Voice) by Austin Way.
+日本語の説明は [README_ja.md](README_ja.md)。
+
+Darian converts English text to 24 kHz mono speech with 93,087 to 756,399
+parameters (50–500 KB voice files). This fork keeps the English voices and the
+English command line unchanged and adds a Japanese frontend, a reproducible
+Japanese training pipeline for vast.ai GPUs, evaluation tools and a study of
+the "muddy" sound of ultra-light voices.
+
+**Status (2026-12-16):** the Japanese pipeline runs end to end in CPU smoke
+tests. **No Japanese voice has been trained yet**, so there are no Japanese
+weights, quality results or Japanese speed benchmarks. CUDA training is
+implemented but unverified. See [docs/roadmap.md](docs/roadmap.md).
+
+## What is different from the original
+
+| Area | Original Darian | Darian-Voice-jp |
+| --- | --- | --- |
+| Languages | English | English (unchanged) + Japanese |
+| Frontend | English normalizer, CMUdict lexicon, letter-to-sound model | Open JTalk (pyopenjtalk-plus) → accent-marked phoneme string; direct phoneme input |
+| Reader input | phone IDs, stress, 36 descriptors | same shapes; Japanese pitch accent (H/L) in the stress slot, mora and accent-phrase descriptors |
+| Training | CPU, manual commands | YAML pipeline with resume, `--device cuda`, AMP, JSONL logs, vast.ai scripts |
+| Evaluation | listening | CER (ASR), MCD, LSD, MR-STFT, F0, band energy, comparison pages |
+
+## Models
+
+| Model | Status | Voice file | Parameters |
+| --- | --- | ---: | ---: |
+| Pico (English) | released upstream | 49,922 B | 93,087 |
+| Nano (English) | released upstream | 98,761 B | 161,543 |
+| Clear (English) | released upstream | 503,368 B | 756,399 |
+| Pico-JP | not trained | 48,143 B (smoke export) | 60,601 |
+| Nano-JP | not trained | 96,982 B (smoke export) | — |
+| Clear-JP | not trained | 501,589 B (smoke export) | — |
+
+English totals include a 31,580-parameter pronunciation model. Japanese voices
+need none, but text input needs the Open JTalk dictionary (103 MB); phoneme
+input needs no dictionary. Sizes of the reader, vocoder, dictionary and engine
+are listed separately in [docs/architecture.md](docs/architecture.md).
+
+## Install
+
+Python 3.10+; [uv](https://docs.astral.sh/uv/) is recommended.
+
+```sh
+git clone <this repository> Darian-Voice-jp && cd Darian-Voice-jp
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e ".[train,listen,ja,eval,dev]"
+```
+
+## Make a speech file
+
+English (original voices, unchanged):
+
+```sh
+.venv/bin/python -m darian pico "The light is on." speech.wav
+.venv/bin/python -m darian.native pico pico && ./pico -o sample.wav -- "The light is on."
+```
+
+Japanese frontend (works now):
+
+```sh
+.venv/bin/python -m darian_jp.g2p --text "こんにちは、今日はいい天気ですね。" --table
+```
+
+Japanese synthesis (needs a trained voice; a smoke-test voice only checks the plumbing):
+
+```sh
+.venv/bin/python -m darian_jp.infer --model clear-jp.bin --text "こんにちは。" --output out.wav
+.venv/bin/python -m darian_jp.infer --model clear-jp.bin --phonemes "^ k o [ N n i ch i w a $" --output out.wav
+```
+
+## Train
+
+Training runs on a rented vast.ai instance, controlled from a Mac:
+
+```sh
+cp .env.example .env   # fill in VAST_HOST, VAST_PORT, VAST_SSH_KEY, VAST_HOURLY_COST_USD
+bash scripts/remote/check_connection.sh
+bash scripts/remote/sync_code.sh
+bash scripts/remote/setup.sh
+bash scripts/remote/prepare.sh        # downloads JSUT on the instance (2.7 GB)
+bash scripts/remote/smoke_test.sh
+bash scripts/remote/train.sh clear
+bash scripts/remote/status.sh
+bash scripts/remote/download_samples.sh
+```
+
+See [docs/training.md](docs/training.md), [docs/vast-ai.md](docs/vast-ai.md),
+[docs/remote-development.md](docs/remote-development.md) and
+[docs/training-cost.md](docs/training-cost.md). Original English training:
+[TRAINING.md](TRAINING.md).
+
+## Benchmarks (measured)
+
+English voices on an Apple M4 Max, one thread
+([details](docs/baseline/english/report.md)):
+
+| Voice | Python realtime × | C++ realtime × | C++ peak RSS |
+| --- | ---: | ---: | ---: |
+| Pico | 393 | 588 | 1.92 MiB |
+| Nano | 354 | 580 | 2.56 MiB |
+| Clear | 312 | 331 | 3.45 MiB |
+
+The upstream README reports 352× for Pico on one AMD EPYC 9V74 thread
+([original README](docs/README.upstream.md)). Japanese numbers will be added
+after training.
+
+## Documentation
+
+[architecture](docs/architecture.md) · [upstream analysis](docs/upstream-analysis.md) ·
+[Japanese design](docs/japanese-design.md) · [training](docs/training.md) ·
+[experiments](docs/experiments.md) · [roadmap](docs/roadmap.md) ·
+[licenses](docs/licenses.md) · [handoff](docs/handoff.md)
+
+## License
+
+The [MIT license](LICENSE) applies to the code and the original model weights
+(copyright Austin Way and contributors). The
+[CMUdict license](darian/weights/CMUDICT-LICENSE) applies to the English
+dictionary entries. Open JTalk and its dictionary use BSD-style licenses.
+**Voices trained on JSUT may only be used for non-commercial research and are
+not to be redistributed without permission** — see
+[docs/licenses.md](docs/licenses.md).
+
+## Acknowledgments
+
+Darian by Austin Way ([AustinAWay/Darian-Voice](https://github.com/AustinAWay/Darian-Voice)).
+JSUT corpus by Sonobe, Takamichi and Saruwatari. Open JTalk, pyopenjtalk and
+pyopenjtalk-plus. The Japanese prosody symbols follow ESPnet and piper-plus.

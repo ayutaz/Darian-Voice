@@ -34,7 +34,8 @@
 - [ ] JA-B 量子化の劣化検証
 - [ ] Nano-JP / Pico-JP 蒸留
 - [ ] ベンチマーク（Python / C++）
-- [~] 日本語 C++ ネイティブ推論（音素列入力。担当実装中 → `docs/native-japanese.md`）
+- [x] 日本語 C++ ネイティブ推論（音素列入力、C ABI。Python と一致を確認。[native-japanese.md](native-japanese.md)）
+- [ ] 日本語 C++ の WASM / device（ストリーミング）ビルド
 
 ## マイルストーン 3: 品質改善（P2）
 

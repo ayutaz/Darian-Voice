@@ -1,0 +1,54 @@
+# 引き継ぎ
+
+最終更新: 2026-12-16。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
+
+## 現在の状態（一言で）
+
+日本語パイプラインは **Mac の CPU スモークテストで最後まで動く**。**vast.ai ではまだ一度も動かしていない**ので、
+CUDA 学習・JSUT の前処理・本学習・音質は未確認。日本語の声はまだ無い。
+
+## 確認済み（Mac、実測）
+
+- 全テスト通過（`pytest -q tests`）、`ruff check darian_jp tests` 通過。英語の出力は回帰テストで変わっていない。
+- `configs/ja/smoke_local.yaml`（Kyoko 合成音声 60 文）で 24 段が 15.5 秒で通る。エクスポート・サンプル生成・比較ページまで。
+- 日本語 C++ エンジン（音素列入力）が Python と特徴量・継続長で一致、波形も同じ雑音なら相関 0.999996 以上。
+- CPU の秒 / step（[training-cost.md](training-cost.md)）。全工程で 1 コア 2.5〜3 時間の見込み（推定）。
+
+## 未確認・注意
+
+- **CUDA**: `--device cuda` / `--amp` は Mac で試せない。危険点は [_infra_notes.md](_infra_notes.md)。
+  最初の GPU スモークで落ちたら、まず `--device cpu` で同じ段が通るかを見る。
+- **GPU が CPU より速いとは限らない**（モデルが小さい）。`smoke_test.sh` の最後に `darian_jp.speed` が
+  GPU と CPU の秒 / step を比べて `artifacts/speed-*.json` に書く。遅ければ、インスタンス側で `DARIAN_DEVICE=cpu` を設定して CPU で学習することもできる（`scripts/vast/env.sh` が読む）。
+- JSUT（`scripts/vast/prepare_dataset.sh`）は 2.69 GB の zip。サイズを照合し、初回取得時に SHA256 を記録して以後照合する。
+- JSUT で学習した重みは公開しない（[licenses.md](licenses.md)）。
+- 既知の制約: [japanese-design.md](japanese-design.md) の注意、[native-japanese.md](native-japanese.md) の未対応（WASM・device ビルド）。
+
+## 次にすること（利用者）
+
+1. vast.ai でインスタンスを借りる（RTX 3090/4090 1 台、8 コア以上、RAM 16 GB 以上、ディスク 60 GB 以上。[vast-ai.md](vast-ai.md)）。
+2. `cp .env.example .env` し、`VAST_HOST`、`VAST_PORT`、`VAST_SSH_KEY`、`VAST_HOURLY_COST_USD` を記入する。
+3. Claude Code に「vast.ai の準備ができた」と伝える。
+
+## 次にすること（Claude Code、Mac から）
+
+```sh
+bash scripts/remote/check_connection.sh
+bash scripts/remote/sync_code.sh
+bash scripts/remote/setup.sh           # uv、venv、依存、GPU の確認
+bash scripts/remote/prepare.sh         # JSUT の取得と前処理（数十分、CPU）
+bash scripts/remote/smoke_test.sh      # 全段を数ステップ + GPU/CPU 速度比較
+bash scripts/remote/train.sh clear     # tmux で本学習。SSH が切れても続く
+bash scripts/remote/status.sh          # 進捗・損失・残り時間・推定費用
+bash scripts/remote/logs.sh -f
+bash scripts/remote/evaluate.sh clear --asr  # 学習後。CER は GPU の ASR
+bash scripts/remote/download_samples.sh && bash scripts/remote/download_results.sh
+```
+
+学習は Clear で止める。利用者が聴いてから `nano` と `pico` を走らせる。
+結果は [experiments.md](experiments.md) に EXP-XXX で記録し、[training-cost.md](training-cost.md) に GPU の実測を書く。
+
+## Claude Code がしてはいけないこと
+
+インスタンスの契約・起動・停止・削除、モデルやデータの外部アップロード、リポジトリの公開範囲変更、
+upstream への push は、利用者の明示の承認なしに行わない。`sync_code.sh` は `--delete` を使わない。

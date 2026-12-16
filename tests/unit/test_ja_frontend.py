@@ -115,3 +115,17 @@ def test_mecari_backend_symbols_are_known():
     assert symbols.startswith("^ ") and symbols.endswith(" !")
     tokens, stress, features, _ = encode(symbols, "full")
     assert len(tokens) == len(stress) == len(features)
+
+
+def test_jsut_label_lines(tmp_path):
+    from darian_jp.data.labels import load, voiced
+    from darian_jp.frontend.prosody import encode
+
+    # The example line from jsut-label's e2e_symbol/README.md (CC-BY-SA 4.0).
+    line = "X: ^-t-e-]-n-i-s-u-n-i-m-o-#-a-]-r-u-k-e-d-o-_-y-o-[-N-d-a-i-t-a-]-i-k-a-i-cl-t-e-#-n-a-]-n-i-?-$"
+    (tmp_path / "phoneme.yaml").write_text(line + "\n", encoding="utf-8")
+    symbols = load(tmp_path / "phoneme.yaml")["X"]
+    assert symbols.startswith("^ t e ] n i") and symbols.endswith("n a ] n i ?")
+    tokens, _, _, _ = encode(symbols, "full")
+    assert tokens[0] == 1 and tokens[-1] == 2
+    assert voiced("^ d e s U k a ?") == "^ d e s u k a ?"

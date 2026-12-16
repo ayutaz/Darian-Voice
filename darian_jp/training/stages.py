@@ -44,7 +44,8 @@ def frontend_info(pipe):
     stats = pipe.data / "stats.json"
     info = json.loads(stats.read_text()) if stats.is_file() else {}
     backend = info.get("g2p") or pipe.cfg.get("dataset", {}).get("g2p", "openjtalk")
-    return {"lang": "ja", "fset": info.get("fset", "full"), "g2p": backend, "data": str(pipe.data)}
+    return {"lang": "ja", "fset": info.get("fset", "full"), "g2p": backend, "devoice": info.get("devoice", True),
+            "data": str(pipe.data)}
 
 
 def export(pipe, name, reader, vocoder, out, bits=5, calibrate=False, takes=None, breath=None):

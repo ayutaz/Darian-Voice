@@ -1,0 +1,6 @@
+# Clear-JP with Google Mecari (pymecari) as the G2P for training and inference.
+extends: clear.yaml
+name: clear_mecari
+data: ${DARIAN_MECARI_DATA:-work/jsut_mecari}
+dataset:
+  g2p: mecari

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Start training on the instance in a detached tmux session and return.
-# Usage: train.sh <clear|nano|pico|all|aligner> [STAGE]
+# Usage: train.sh <clear|clear_label|clear_mecari|nano|pico|all|aligner> [STAGE]
 set -euo pipefail
 # shellcheck source=scripts/remote/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
-[[ $# -ge 1 ]] || die "usage: train.sh <clear|nano|pico|all|aligner> [STAGE]"
+[[ $# -ge 1 ]] || die "usage: train.sh <clear|clear_label|clear_mecari|nano|pico|all|aligner> [STAGE]"
 target="$1"
 shift
 case "$target" in
-  clear | nano | pico | all | aligner) ;;
-  *) die "unknown target '$target' (use clear, nano, pico, all or aligner)" ;;
+  clear | clear_label | clear_mecari | nano | pico | all | aligner) ;;
+  *) die "unknown target '$target' (use clear, clear_label, clear_mecari, nano, pico, all or aligner)" ;;
 esac
 require_remote_project
 run_vast_notty "train_$target.sh" "$@"

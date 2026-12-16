@@ -33,12 +33,13 @@ def _sidecar(*paths):
 
 
 class JapaneseVoice:
-    def __init__(self, reader, vocoder, profiles, fset="full", g2p="openjtalk"):
+    def __init__(self, reader, vocoder, profiles, fset="full", g2p="openjtalk", devoice=True):
         self.reader = reader.eval()
         self.vocoder = vocoder.eval()
         self.profiles = profiles
         self.fset = fset
         self.g2p = g2p
+        self.devoice = devoice  # False: trained without devoiced vowels (jsut-label)
 
     @classmethod
     def from_checkpoints(cls, reader, vocoder, fset=None, g2p=None):
@@ -49,7 +50,8 @@ class JapaneseVoice:
         meta = _sidecar(
             reader.with_suffix(".json"), reader.parent / "frontend.json", reader.parent.parent / "frontend.json"
         )
-        return cls(net, audio, profiles, fset or meta.get("fset", "full"), g2p or meta.get("g2p", "openjtalk"))
+        return cls(net, audio, profiles, fset or meta.get("fset", "full"), g2p or meta.get("g2p", "openjtalk"),
+                   meta.get("devoice", True))
 
     @classmethod
     def packed(cls, path, fset=None, g2p=None):
@@ -60,7 +62,8 @@ class JapaneseVoice:
         meta = _sidecar(path.with_suffix(".json"))
         if meta.get("lang", "ja") != "ja":
             raise ValueError(f"{path} is not a Japanese voice")
-        return cls(reader, vocoder, profiles, fset or meta.get("fset", "full"), g2p or meta.get("g2p", "openjtalk"))
+        return cls(reader, vocoder, profiles, fset or meta.get("fset", "full"), g2p or meta.get("g2p", "openjtalk"),
+                   meta.get("devoice", True))
 
     @classmethod
     def open(cls, model, vocoder=None, fset=None, g2p=None):
@@ -72,7 +75,12 @@ class JapaneseVoice:
     def symbols(self, text=None, phonemes=None):
         if phonemes is not None:
             return phonemes, {}
-        return g2p(text, backend=self.g2p)
+        symbols, info = g2p(text, backend=self.g2p)
+        if not self.devoice:
+            from ..data.labels import voiced
+
+            symbols = voiced(symbols)
+        return symbols, info
 
     @torch.inference_mode()
     def synthesize(

@@ -90,8 +90,8 @@ def against_reference(data, reference):
     for r in rows:
         if r["i"] not in ref:
             continue
-        for backend in pairs:
-            pairs[backend].append((g2p(r["text"], backend=backend)[0].split(), ref[r["i"]]))
+        for backend, scored in pairs.items():
+            scored.append((g2p(r["text"], backend=backend)[0].split(), ref[r["i"]]))
     return {backend: score(p) for backend, p in pairs.items()}
 
 

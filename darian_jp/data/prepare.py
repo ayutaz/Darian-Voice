@@ -146,6 +146,11 @@ def prepare(cfg, limit=None, jobs=None, log=print):
     (out / "cond").mkdir(exist_ok=True)
     fset = data.get("fset", "full")
     backend = data.get("g2p", "openjtalk")
+    gold = {}
+    if data.get("labels"):
+        from .labels import load as load_labels
+
+        gold = load_labels(data["labels"])
     trim = data.get("trim_db", 40)
     jobs = jobs or int(data.get("jobs") or 0) or max(1, available_cpus() - 1)
     start = time.monotonic()
@@ -157,14 +162,19 @@ def prepare(cfg, limit=None, jobs=None, log=print):
 
     cache_path = out / "g2p.json"
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.is_file() else {}
-    tag = _digest({"version": VERSION, "frontend": _frontend_version(backend), "g2p": backend})
+    tag = _digest({"version": VERSION, "frontend": _frontend_version(backend), "g2p": backend,
+                   "labels": len(gold)})
     if cache.get("_tag") != tag:
         cache = {"_tag": tag}
     failures = []
     records = []
+    labelled = 0
     for r in rows:
         key = r["text"]
-        if key not in cache:
+        if r["i"] in gold:
+            cache[key] = {"symbols": gold[r["i"]], "removed": []}
+            labelled += 1
+        elif key not in cache:
             try:
                 symbols, info = g2p(r["text"], backend=backend)
                 cache[key] = {"symbols": symbols, "removed": info["removed"]}
@@ -233,6 +243,8 @@ def prepare(cfg, limit=None, jobs=None, log=print):
         fset=fset,
         g2p=backend,
         frontend=_frontend_version(backend),
+        labels=labelled,
+        devoice=not gold,
         trim_db=trim,
         failures=failures,
         rejected=rejected,

@@ -27,6 +27,17 @@ Mac 側のスクリプトは `scripts/remote/`、インスタンス側のスク�
 
    `.env` は git の管理外です。シェルで既に設定した環境変数は `.env` で上書きされません。
 
+   **API キーだけで埋める:** `.env` に `VAST_API_KEY=` を書き、次を実行すると、vast.ai の API
+   （インスタンス一覧と登録済み SSH 鍵、読み取りのみ）から `VAST_HOST`・`VAST_PORT`・`VAST_SSH_KEY`・
+   `VAST_HOURLY_COST_USD` を書き込みます。インスタンスが複数あるときは `--id` で選びます。
+
+   ```sh
+   python3 scripts/remote/discover.py              # 書き込まずに表示
+   python3 scripts/remote/discover.py --id 12345 --write
+   ```
+
+   `VAST_SSH_KEY` は、`~/.ssh/*.pub` のうち vast.ai に登録済みの鍵の秘密鍵が選ばれます。
+
 2. `common.sh` が作る SSH の設定：
 
    - `StrictHostKeyChecking=accept-new`（初回だけホスト鍵を登録し、変わったら止まる）

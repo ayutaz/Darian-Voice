@@ -7,6 +7,9 @@
 
 struct Rule { const char *word,*phones; };
 #include "voice.h"
+#if defined(DARIAN_JAPANESE) && defined(DARIAN_DEVICE)
+#error "Japanese builds support desktop synthesis only"
+#endif
 
 template<class T,int K> constexpr int countof(const T (&)[K]){return K;}
 template<class T> T bound(T x,T a,T b){return x<a?a:x>b?b:x;}
@@ -146,6 +149,7 @@ template<class S> void mlp(const float* in,const S* p,float* out,int n,int a,int
 }
 
 
+#ifndef DARIAN_JAPANESE
 #include "lexicon.h"
 
 void spell(const char* w,char* buf){
@@ -194,6 +198,13 @@ const char* lookup(const char* w,char* buf){
 }
 
 #include "words.h"
+#else
+#define DARIAN_JP_TOKENS T
+#include "japanese.h"
+static japanese::Utterance utterance;
+static float utterance_features[T*japanese::NFEAT];
+static int utterance_tokens[T],utterance_stress[T];
+#endif
 
 struct Phrase {
     int n=1,t[T]={1},s[T]={},l[T]={},phones=0;
@@ -207,6 +218,30 @@ struct Phrase {
         phones+=q%80>=17;
         return true;
     }
+#ifdef DARIAN_JAPANESE
+    const float* feat=nullptr;
+    double rest=1;
+
+    // Fill the tokens, stress and features from a prosody symbol string.
+    int load(const char* src,int fset){
+        auto& u=utterance;
+        int* tokens=utterance_tokens;
+        int* stress=utterance_stress;
+        int status=u.parse(src);
+        if(status<0)return status;
+        status=u.encode(fset,tokens,stress,utterance_features);
+        if(status<0)return status;
+        n=u.n;
+        phones=0;
+        for(int i=0;i<n;i++){
+            t[i]=tokens[i];
+            s[i]=stress[i];
+            phones+=t[i]>=17;
+        }
+        feat=utterance_features;
+        return n;
+    }
+#else
     bool tokens(const Word* a,int len,bool comma){
         Word blank;
         wh=a[0].in(" where when how why what who which ");
@@ -263,7 +298,49 @@ struct Phrase {
         more=i+cut<size;
         return tokens(words+i,cut,more&&!mark)&&(n<=174||cut==1);
     }
+#endif
 
+#ifdef DARIAN_JAPANESE
+    // reader.inference with no English rules: Japanese features, the neutral
+    // style and profile, no takes variation.
+    void context(float* ctx){
+        memcpy(x,feat,sizeof(float)*n*japanese::NFEAT);
+        float profile[5],turns[C];
+        for(int j=0;j<5;j++)profile[j]=neutral[j];
+        project(profile,r_profile,turns,1,5,C);
+        project(x,r_info,z,n,36,C);
+        for(int i=0;i<n;i++)for(int j=0;j<C;j++)
+            z[i*C+j]+=r_phone[t[i]*C+j]+.31f*r_stress[s[i]*C+j]+.21f*r_style[styles[0]*C+j]+.47f*turns[j];
+        blocks(z,n,C,r_encode);
+        norm(z,r_post,ctx,n,C);
+    }
+
+    // Reader.lengths: float32 arithmetic and round half to even, as in torch.
+    int timing(float* ctx,double speed,bool){
+        mlp(ctx,r_duration,x,n,C,2,D);
+        l[0]=16;
+        l[n-1]=20;
+        for(int i=1;i<n-1;i++){
+            float d=expm1f(bound(x[2*i]*.65f+2.1f,0.f,5.f))/float(speed);
+            l[i]=t[i]>=17?bound(int(rintf(d)),2,60):x[2*i+1]>0?bound(int(rintf(d*float(rest))),1,90):0;
+        }
+        int frames=0;
+        for(int i=0;i<n;i++)frames+=l[i];
+        return frames;
+    }
+
+    // Reader.expand smooths log f0 over 7 frames; nothing else changes the contour.
+    void phrase(int f,bool){
+        float *p=pros;
+        for(int i=0;i<f;i++){
+            double sum=0;
+            int a=bound(i-3,0,f),b=bound(i+4,0,f);
+            for(int j=a;j<b;j++)sum+=p[5*j];
+            x[i]=sum/(b-a);
+        }
+        for(int i=0;i<f;i++)p[5*i]=x[i];
+    }
+#else
     void context(float* ctx){
         int rank=0;
         for(int i=0;i<n;i++){
@@ -447,6 +524,7 @@ struct Phrase {
             rank++;
         }
     }
+#endif
 
     void expand(const float* ctx,int offset,int f,int total)const{
         float* time=x;
@@ -495,6 +573,7 @@ struct Phrase {
             memcpy(x+i*85+80,p+i*5,5*sizeof(float));
         }
         double carry=floor;
+#ifndef DARIAN_JAPANESE
         int j=n-1,k=total-start;
         while(j>0&&t[j]<17)k-=l[j--];
         if(ends()&&t[j]>=32&&t[j]<=34){
@@ -508,6 +587,7 @@ struct Phrase {
                 for(int q=0;q<80;q++)a[q]-=gain*bound((q-7)/27.,0.,1.);
             }
         }
+#endif
         return carry;
     }
 
@@ -550,6 +630,7 @@ void controls(int f,bool air){
     }
 }
 
+#ifndef DARIAN_JAPANESE
 template<class Emit>
 bool phrases(const char* src,double speed,uint32_t seed,Emit emit){
     if(!(speed>=.5&&speed<=2))return false;
@@ -574,6 +655,7 @@ bool phrases(const char* src,double speed,uint32_t seed,Emit emit){
         }
     }
 }
+#endif
 
 #ifdef DARIAN_DEVICE
 #include "stream.h"
@@ -643,6 +725,50 @@ bool inhale(float* join,int left,int right,uint32_t seed){
     return true;
 }
 
+#ifdef DARIAN_JAPANESE
+// Japanese phoneme input. One symbol string is one reader pass, as in
+// darian_jp.inference.voice: no phrase splitting, no breaths between phrases.
+enum{FRAMES_EXCEEDED=-4,BAD_CONTROL=-5,NO_ROOM=-6};
+
+inline const char* failure(int status){
+    switch(status){
+        case FRAMES_EXCEEDED:return "The utterance is longer than the frame limit";
+        case BAD_CONTROL:return "Speed must be 0.5..2 and pause 0..4";
+        case NO_ROOM:return "The audio buffer is too small";
+        default:return japanese::message(status);
+    }
+}
+
+// Parse, encode and plan. Returns the frame count, or a negative status.
+// On success the reader frames are in x[f*85] until wave() runs.
+int plan_phonemes(Phrase& a,const char* src,double speed=1.,double pause=1.,uint32_t seed=Seed,int fset=jp_fset){
+    if(!(speed>=.5&&speed<=2)||!(pause>=0&&pause<=4))return BAD_CONTROL;
+    a.seed=seed;
+    a.rest=pause;
+    int status=a.load(src,fset);
+    if(status<0)return status;
+    int f=a.plan(speed);
+    return f?f:FRAMES_EXCEEDED;
+}
+
+// Vocode a planned phrase into out[f*256] and normalize the peak.
+int voice_phonemes(const Phrase& a,int f,float* out,int capacity){
+    if(f*256>capacity)return NO_ROOM;
+    Random rng(a.seed^0x39a79u);
+    wave(f,rng,out);
+    int size=f*256;
+    float peak=.1f;
+    for(int i=0;i<size;i++)if(fabsf(out[i])>peak)peak=fabsf(out[i]);
+    for(int i=0;i<size;i++)out[i]*=.85/peak;
+    return size;
+}
+
+int render_phonemes(const char* src,float* out,int capacity,double speed=1.,double pause=1.,uint32_t seed=Seed,int fset=jp_fset){
+    Phrase a;
+    int f=plan_phonemes(a,src,speed,pause,seed,fset);
+    return f<0?f:voice_phonemes(a,f,out,capacity);
+}
+#else
 int render(const char* src,float* out,int capacity,double speed=1.,uint32_t seed=Seed){
     int size=0,elapsed=0,last=0;
     bool finished=false;
@@ -670,4 +796,5 @@ int render(const char* src,float* out,int capacity,double speed=1.,uint32_t seed
     for(int i=0;i<size;i++)out[i]*=.85/peak;
     return size;
 }
+#endif
 #endif

@@ -84,16 +84,23 @@ def timing_weight(name):
 
 
 def emit(data, english, seed=376, credit="", frames=None, window=None, compact=False):
+    """Yield the lines of voice.h. With ``english=None`` the header has no
+    pronunciation model, rules or dictionary (for phoneme input builds)."""
     expression = [1.19, 0.55, 0.15, 0.043]
     cfg, w = voice(data)
-    en = language(english)
+    if english is None:
+        if frames is not None:
+            raise ValueError("Device builds need the English pronunciation model")
+        en = {"c": 0, "bits": cfg["bits"], "bytes": 0, "layout": [], "labels": [0]}
+    else:
+        en = language(english)
     if cfg["cycle"] or cfg.get("depth") or cfg.get("detail") or cfg.get("contours"):
         raise ValueError("Use the direct reader and waveform generator")
     if not 0 <= seed <= 0xFFFFFFFF:
         raise ValueError("Seed must be an unsigned 32-bit integer")
     if not 16 <= cfg["vc"] <= cfg["c"] <= 256 or cfg["c"] % 4:
         raise ValueError("Unsupported channel counts")
-    if en["alphabet"] != "_^$'abcdefghijklmnopqrstuvwxyz":
+    if english is not None and en["alphabet"] != "_^$'abcdefghijklmnopqrstuvwxyz":
         raise ValueError("Unsupported spelling alphabet")
     offset = 0
     index = {}
@@ -108,7 +115,7 @@ def emit(data, english, seed=376, credit="", frames=None, window=None, compact=F
     yield f"constexpr int G={en['c']},C={cfg['c']},V={cfg['vc']},D={dict(cfg['layout'])['r.duration.0'] // cfg['c']};"
     yield f"constexpr uint32_t Seed={seed}u;"
     yield f"constexpr int eb={en['bits']},wb={cfg['bits']};"
-    speech = english[11 : 11 + en["bytes"]]
+    speech = english[11 : 11 + en["bytes"]] if english is not None else b""
     if (window is not None or compact) and frames is None:
         raise ValueError("Set a device frame limit for windowed or compact synthesis")
     if frames is None:
@@ -140,7 +147,8 @@ def emit(data, english, seed=376, credit="", frames=None, window=None, compact=F
         "v.pre",
         "v.proj",
     ]:
-        if name not in index and name not in ("r.takes", "r.breath"):
+        optional = ("r.takes", "r.breath") + (("g.emb", "g.proj.0") if english is None else ())
+        if name not in index and name not in optional:
             raise ValueError(f"Missing layer {name}")
         key = name.removesuffix(".0").replace(".", "_")
         dtype, bank = (
@@ -156,6 +164,8 @@ def emit(data, english, seed=376, credit="", frames=None, window=None, compact=F
         "v.temporal": [1, 2, 4, 1],
         "v.fine": [],
     }.items():
+        if english is None and field.startswith("g."):
+            continue
         blocks = []
         i = 0
         while (base := f"{field}.{i}") + ".norm" in index:
@@ -182,6 +192,9 @@ def emit(data, english, seed=376, credit="", frames=None, window=None, compact=F
         + array([names.index(k) for k in ["neutral", "excited", "curious", "amused", "relieved"]])
         + ";"
     )
+    if english is None:
+        yield "static const char notice[]=" + literal(credit.encode()) + ";"
+        return
     for k in ("initials", "weak", "helpers", "objects"):
         yield f'constexpr char {k}[]=" ' + " ".join(en[k]) + ' ";'
     for k in ("reduce", "verbs", "nouns"):
@@ -195,16 +208,24 @@ def emit(data, english, seed=376, credit="", frames=None, window=None, compact=F
     yield "static const char notice[]=" + literal(credit.encode() + b"\n" + notice) + ";"
 
 
+FLAGS = ["-std=c++17", "-O3", "-ffast-math", "-fno-exceptions", "-fno-rtti"]
+
+
 def build(voice, english, out, seed=376, credit="", frames=None, window=None):
+    compile_header(emit(voice, english, seed, credit, frames, window), out, frames)
+
+
+def compile_header(lines, out, frames=None, source=None, extra=()):
+    """Write ``lines`` as voice.h and compile ``source`` (native.cc by default) to ``out``."""
     wasm = Path(out).suffix == ".wasm"
     with TemporaryDirectory() as folder:
         header = Path(folder) / "voice.h"
         with header.open("w", encoding="ascii") as f:
-            for line in emit(voice, english, seed, credit, frames, window):
+            for line in lines:
                 print(line, file=f)
         flags = shlex.split(os.environ.get("CXXFLAGS", ""))
         compiler = shlex.split(os.environ.get("CXX", "zig c++" if wasm else "c++"))
-        source = Path(__file__).with_name("embed.cc" if wasm else "native.cc")
+        source = source or Path(__file__).with_name("embed.cc" if wasm else "native.cc")
         if wasm:
             flags += [
                 "-target",
@@ -221,20 +242,7 @@ def build(voice, english, out, seed=376, credit="", frames=None, window=None):
                 if name != "audio" or frames is None
             )
         subprocess.run(
-            [
-                *compiler,
-                "-std=c++17",
-                "-O3",
-                "-ffast-math",
-                "-fno-exceptions",
-                "-fno-rtti",
-                *flags,
-                "-I",
-                folder,
-                str(source),
-                "-o",
-                str(out),
-            ],
+            [*compiler, *FLAGS, *flags, *extra, "-I", folder, str(source), "-o", str(out)],
             check=True,
         )
 

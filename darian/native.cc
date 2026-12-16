@@ -40,6 +40,9 @@ static bool samples(FILE* f,const float* audio,int n){
     return !fflush(f);
 }
 
+#ifdef DARIAN_JAPANESE
+#include "japanese_cli.h"
+#else
 int usage(){
     fputs("darian [-o file.wav | --raw | --bench] [--speed 0.5..2] [--seed N] [text]\n",stderr);
     return 2;
@@ -144,3 +147,4 @@ int main(int argc,char** argv){
     }
     return lines&&!ferror(stdin)?0:1;
 }
+#endif

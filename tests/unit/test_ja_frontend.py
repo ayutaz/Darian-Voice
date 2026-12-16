@@ -28,6 +28,8 @@ def test_parse_marks_and_tokens():
 
 
 def test_split_phones_and_question():
+    assert encode("^ fy u $")[0][1:3] == [PHONES["f"], PHONES["y"]]
+    assert encode("^ sy u $")[0][1:3] == [PHONES["s"], PHONES["y"]]
     tok, _, f, _ = encode("^ ty u ] u b u ?")
     assert tok[1:3] == [PHONES["t"], PHONES["y"]]
     assert tok[-2] == 7 and f[1, 26] == 1

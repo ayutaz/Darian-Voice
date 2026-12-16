@@ -14,7 +14,7 @@ reader, the aligner and the native engines need no language-specific checks:
   (vowels, devoiced vowels, N and cl) and the glides y and w.
 
 Open JTalk phones without a slot are written as two phones: ``ty`` is ``t y``,
-``dy`` is ``d y``, ``kw`` is ``k w`` and ``gw`` is ``g w``.
+``dy`` is ``d y``, ``fy`` is ``f y``, ``kw`` is ``k w`` and ``gw`` is ``g w``.
 """
 
 PAD, START, END, BOUNDARY, EDGE, PAUSE, PERIOD, QUESTION, EXCLAMATION = 0, 1, 2, 3, 4, 5, 6, 7, 8
@@ -67,7 +67,7 @@ VOWELS = {
     "w": 56,
 }
 PHONES = {**CONSONANTS, **VOWELS}
-SPLIT = {"ty": ("t", "y"), "dy": ("d", "y"), "kw": ("k", "w"), "gw": ("g", "w")}
+SPLIT = {"ty": ("t", "y"), "dy": ("d", "y"), "fy": ("f", "y"), "vy": ("v", "y"), "kw": ("k", "w"), "gw": ("g", "w")}
 NUCLEI = frozenset("a i u e o A I U E O N cl".split())
 VOICED_VOWELS = frozenset("aiueo")
 DEVOICED = frozenset("AIUEO")

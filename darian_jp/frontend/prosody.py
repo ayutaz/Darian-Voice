@@ -70,6 +70,8 @@ def _tokens(text):
             out.extend(SPLIT[item])
         elif item in PHONES or item in MARKS or item in ENDINGS or item in PITCH or item == "^":
             out.append(item)
+        elif len(item) >= 2 and item[-1] in "yw" and item[:-1] in PHONES:
+            out.extend((item[:-1], item[-1]))  # unlisted palatalized or labialized consonant
         elif item in ("sil", "pau"):
             out.append("_" if item == "pau" else item)
         else:

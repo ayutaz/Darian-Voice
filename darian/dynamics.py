@@ -2,6 +2,8 @@ import torch
 import torch.nn.functional as F
 from torch.nn.functional import normalize
 
+from .precision import exact
+
 
 def slices(x, width):
     w = normalize(torch.randn(width, x.size(-1)), dim=-1)
@@ -16,6 +18,7 @@ def distance(x, w, per_clip=False):
     return (r - g).abs().mean()
 
 
+@exact
 def dynamics(real, fake, weight):
     use = (weight > 0.4).float().repeat(2, 1)
     x = torch.cat((real, fake))
@@ -36,6 +39,7 @@ def dynamics(real, fake, weight):
     return cost
 
 
+@exact
 def articulation(batch, prediction):
     phones = batch["tok"]
     valid = batch["weight"] > 0.4

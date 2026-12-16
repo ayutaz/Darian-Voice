@@ -4,7 +4,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .features import HOP, spec
+from .features import HOP
+from .precision import full, spec
 
 
 class Patch(nn.Module):
@@ -89,6 +90,10 @@ class Game:
     def state_dict(self):
         return self.critic.state_dict(), self.opt.state_dict()
 
+    def to(self, device):
+        self.critic.to(device)
+        return self
+
     def load_state_dict(self, state):
         self.critic.load_state_dict(state[0])
         self.opt.load_state_dict(state[1])
@@ -98,10 +103,11 @@ class Game:
         self.critic.requires_grad_(True)
         self.opt.zero_grad(set_to_none=True)
         dloss = []
-        for score, _ in self.critic(batch.detach()):
-            pos, neg = score.chunk(2)
-            dloss.append((pos - 1).square().mean() + neg.square().mean())
-        d = torch.stack(dloss).mean()
+        with full(batch.device):
+            for score, _ in self.critic(batch.detach().float()):
+                pos, neg = score.chunk(2)
+                dloss.append((pos - 1).square().mean() + neg.square().mean())
+            d = torch.stack(dloss).mean()
         d.backward()
         torch.nn.utils.clip_grad_norm_(self.critic.parameters(), 3.0, error_if_nonfinite=True)
         self.opt.step()

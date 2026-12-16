@@ -7,13 +7,15 @@ from torch.nn import functional as F
 
 from .critic import Game, Phase, Wave
 from .dataset import Clips, collate, prepare, read
-from .features import RATE, melmap, restored, spec
+from .features import RATE, restored
+from .precision import cached, exact, spec
 from .reader import make_reader
 from .say import load
-from .trainer import parser, run
+from .trainer import fetch, parser, place, run
 from .vocoder import make_vocoder
 
 
+@exact
 def log_loss(pred, ref, z):
     x = torch.cat((pred, ref))
     amp = []
@@ -28,7 +30,7 @@ def log_loss(pred, ref, z):
         p, r = (mag + 1.0e-5).pow(0.45).chunk(2)
         amp.append(((p - r).square().sum((1, 2)) / (r.square().sum((1, 2)) + 0.1)).mean().sqrt())
         if n == 1024:
-            mm = (mag @ melmap(n).T).clamp_min(1.0e-5).log()
+            mm = (mag @ cached("mel", n, str(mag.device)).T).clamp_min(1.0e-5).log()
             a, b = mm.chunk(2)
             merr = (a - b).abs().mean()
             act = b.amax(-1) > -5.8
@@ -106,7 +108,7 @@ def setup(args, folder):
     game = Game(Phase() if args.phase else Wave(), args.critic) if args.critic else None
 
     def loss(net, rng, k):
-        z, y = train[rng.integers(len(train))].sample(args.frames, args.batch, rng)
+        z, y = fetch(args, train[rng.integers(len(train))].sample, args.frames, args.batch, rng)
         noise = torch.randn_like(y)
         phase = torch.rand(len(y))
         wave = net(condition(z, k, args.aug), noise, phase)
@@ -116,8 +118,10 @@ def setup(args, folder):
     def validate(net):
         out = []
         for z, y in dev:
+            z, y = place((z, y), next(net.parameters()).device)
             g = torch.Generator().manual_seed(73)
-            wave = net(z[None], torch.randn(1, len(y), generator=g), torch.rand(1, generator=g))
+            noise = torch.randn(1, len(y), generator=g, device="cpu").to(y.device)
+            wave = net(z[None], noise, torch.rand(1, generator=g, device="cpu").to(y.device))
             value, scores = log_loss(wave, y[None], z[None])
             out.append([value.item(), *scores.tolist(), float(wave.abs().max())])
         return np.mean(out, axis=0)

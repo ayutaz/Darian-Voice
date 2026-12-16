@@ -9,7 +9,7 @@ from .dataset import TextClips, collate
 from .dynamics import articulation, dynamics
 from .reader import make_reader, objective, weighted
 from .say import load
-from .trainer import parser, run
+from .trainer import fetch, parser, run
 
 
 def imitate(b, x, d, target, durations):
@@ -29,6 +29,7 @@ def imitate(b, x, d, target, durations):
 
 def setup(args, folder):
     root = Path(args.data)
+    device = getattr(args, "device", "cpu")
     train = TextClips(
         root, limit=args.limit or None, edges=args.edges, stream=args.stream, guard=args.guard
     )
@@ -40,13 +41,14 @@ def setup(args, folder):
         if args.method not in {"plain", "fold"}:
             raise ValueError("Distillation requires a plain or folded reader")
         with torch.random.fork_rng(devices=[]):
-            reference = load(args.teacher, make_reader).requires_grad_(False)
+            reference = load(args.teacher, make_reader).requires_grad_(False).to(device)
     if args.ear:
         from .train_aligner import Recognizer
 
         with torch.random.fork_rng(devices=[]):
             ear = Recognizer().eval().requires_grad_(False)
         ear.load_state_dict(torch.load(args.ear, map_location="cpu", weights_only=True))
+        ear.to(device)
 
     parts = {"reader": net}
     if args.posterior:
@@ -76,7 +78,7 @@ def setup(args, folder):
         return loss + args.articulation * cost, torch.cat((stats, cost.detach()[None]))
 
     def loss(net, rng, k):
-        b = train.sample(rng, args.batch, args.crop)
+        b = fetch(args, train.sample, rng, args.batch, args.crop)
         b["turns"] += torch.randn_like(b["turns"]) * 0.06
         teach = 0.73 * max(0.23, 1 - k / (args.steps * 0.72))
         reader = net.reader if isinstance(net, torch.nn.ModuleDict) else net
@@ -114,7 +116,7 @@ def setup(args, folder):
     def validate(net):
         out = []
         for i in range(0, dev.size, 6):
-            b = collate(dev.data[i : i + 6])
+            b = fetch(args, collate, dev.data[i : i + 6])
             reader = net.reader if isinstance(net, torch.nn.ModuleDict) else net
             x, d = reader(b)
             value, scores = articulated(b, x, objective(b, x, d))

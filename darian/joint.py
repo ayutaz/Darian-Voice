@@ -39,7 +39,7 @@ def windows(root, b, x, frames, rng):
     cols = torch.tensor(idx)[:, None] + torch.arange(frames)
     frame = x[rows, cols]
     return (
-        torch.stack(waves),
+        torch.stack(waves).to(x.device),
         restored(b["y"][rows, cols]),
         restored(frame[:, :, :85]),
         frame[:, :, 85:],

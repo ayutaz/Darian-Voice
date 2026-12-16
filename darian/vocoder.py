@@ -5,6 +5,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .features import BANDS, HOP, RATE, melmap, normalized
+from .precision import exact
 
 
 class Mixer(nn.Module):
@@ -143,12 +144,16 @@ class Filters(nn.Module):
         return self.proj(self.fine(self.expand(h).reshape(len(h), -1, h.size(-1))))
 
     def forward(self, cond, noise, phase, suppress=False, noise_only=False):
+        cond, link = cond[:, :, :85], cond[:, :, 85:]
+        controls = self.project(normalized(cond), link)
+        return self.render(cond, controls, noise, phase, suppress, noise_only)
+
+    @exact
+    def render(self, cond, controls, noise, phase, suppress, noise_only):
         T = cond.size(1)
         n = self.n
         hop = self.hop
         U = T * (HOP // hop)
-        cond, link = cond[:, :, :85], cond[:, :, 85:]
-        controls = self.project(normalized(cond), link)
         mag, angle, ratio, air = controls.split([n // 2 + 1, n // 2 + 1, 64, 64], -1)
         f0 = cond[:, :, 80].clamp(4.0, 6.25).exp()
 

@@ -8,7 +8,7 @@ from torch.nn import functional as F
 
 from .dataset import read
 from .features import normalized
-from .trainer import parser, run
+from .trainer import fetch, parser, run
 from .vocoder import Mixer
 
 
@@ -117,14 +117,14 @@ def setup(args, folder):
     dev = Pool(root, "dev", args.dev)
 
     def loss(net, rng, k):
-        value, _ = objective(net, train.sample(rng, args.batch))
+        value, _ = objective(net, fetch(args, train.sample, rng, args.batch))
         return value, torch.empty(0)
 
     def validate(net):
         n = err = 0
         values = []
         for j in range(0, len(dev.data), args.batch):
-            batch = dev.batch(range(j, min(j + args.batch, len(dev.data))))
+            batch = fetch(args, dev.batch, range(j, min(j + args.batch, len(dev.data))))
             value, out = objective(net, batch)
             values.append(value.item())
             for p, m, t in zip(out.argmax(-1), batch[1], batch[2], strict=True):

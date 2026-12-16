@@ -10,7 +10,7 @@ from .reader import make_reader, weighted
 from .languages import features
 from .rhythm import STYLES
 from .say import load
-from .trainer import parser, run
+from .trainer import fetch, parser, run
 from .vocoder import make_vocoder
 
 
@@ -96,14 +96,15 @@ def filters(student, teacher, features, w):
 def setup(a, folder):
     if a.method not in ("plain", "fold"):
         raise ValueError("Select a plain or folded student")
-    instructor = load(a.reader, make_reader).requires_grad_(False)
+    device = getattr(a, "device", "cpu")
+    instructor = load(a.reader, make_reader).requires_grad_(False).to(device)
     if hasattr(instructor, "bridge"):
         raise ValueError("The reference reader must predict independent waveform features")
 
     def wave(model, **_):
         return make_vocoder(model)
 
-    master = load(a.wave, wave).requires_grad_(False)
+    master = load(a.wave, wave).requires_grad_(False).to(device)
     profile = Path(a.reader).parent / "profiles.json"
     (folder / "profiles.json").write_bytes(profile.read_bytes())
     table = json.loads(profile.read_text())
@@ -157,13 +158,17 @@ def setup(a, folder):
 
     def loss(net, rng, k):
         group = groups[int(rng.integers(len(groups)))]
-        return objective(net, inputs(group, profiles, rng, a.batch))
+        return objective(net, fetch(a, inputs, group, profiles, rng, a.batch))
 
     def valid(net):
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(7153)
             rng = np.random.default_rng(303)
-            v = [objective(net, inputs(g, profiles, rng, 5))[1].numpy() for g in dev for i in range(4)]
+            v = [
+                objective(net, fetch(a, inputs, g, profiles, rng, 5))[1].cpu().numpy()
+                for g in dev
+                for i in range(4)
+            ]
         return np.mean(v, 0, dtype=np.float64)
 
     return network, loss, valid

@@ -22,14 +22,14 @@
 - [x] 音声比較ページ（静的 HTML、ブラインド・A/B・JSON/CSV 出力）
 - [x] GitHub Actions（ci / native / regression / benchmark / release。GitHub 上では未実行）
 - [x] セットアップ手順の文書化
-- [~] CUDA 学習（`--device cuda`、`--amp`）— vast.ai のスモークで確認する
+- [x] CUDA 学習（`--device cuda`。avg_pool1d の勾配不具合を修正、EXP-004。`--amp` は未検証）
 
 ## マイルストーン 2: Clear-JP（P1）
 
-- [ ] GPU スモークテストと `darian_jp.speed` による GPU / CPU 速度比較
-- [ ] 学習速度と費用の実測（`docs/training-cost.md` に記録）
-- [ ] Clear-JP 本学習（`bash scripts/remote/train.sh clear`）
-- [ ] Clear-JP の推論・評価（CER、比較ページ、聴取）
+- [x] GPU スモークテストと `darian_jp.speed` による GPU / CPU 速度比較
+- [x] 学習速度と費用の実測（`docs/training-cost.md` に記録）
+- [x] Clear-JP 本学習（Open JTalk 版と人手ラベル版。EXP-006）
+- [~] Clear-JP の推論・評価（CER と比較ページは済み、聴取はまだ）
 - [ ] JA-A Vocoder 単体再構成、JA-F 帯域分析
 - [ ] JA-B 量子化の劣化検証
 - [ ] Nano-JP / Pico-JP 蒸留

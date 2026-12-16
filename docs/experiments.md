@@ -105,6 +105,23 @@
 - 判断: 学習の入力は人手ラベル（`configs/ja/clear_label.yaml`）、推論の G2P は Mecari を試す。Open JTalk 版（`clear.yaml`）と比べる。
   jsut-label には無声化が無いので、ラベル版の声では推論時に無声化母音を有声に戻す（`devoice: false`）。
 
+## EXP-006 Clear-JP の初回学習（完了・実測。音質は聴取前）
+
+- Git commit: `bff414b` 前後（avg_pool 修正後）。vast.ai RTX 3090、2 本を並行、各約 60 分、インスタンス費用は合計約 $0.6（13:15〜16:00 UTC、$0.196/時）。
+- データ: JSUT BASIC5000（train 4,799 / dev 100 / test 101）。設定: `configs/ja/clear.yaml` と `clear_label.yaml`。
+- 評価: `darian_jp.evaluate --asr`（kotoba-whisper v2.0、評価文 21 文）。Experiment A は test 20 文。
+
+| モデル | 学習入力 / 推論 G2P | かな CER FP32 | かな CER 5bit | テキスト CER 5bit | Exp A MCD-mel | ファイル |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| clear | Open JTalk / Open JTalk | 0.0% | 0.4% | 3.1% | 0.86 dB | 501,590 B |
+| clear_label | jsut-label / Mecari | 0.9% | 0.6% | 3.3% | 0.86 dB | 501,590 B |
+
+- aligner の最終 loss: clear 0.095、clear_label 0.030（人手ラベルのほうが音声と揃いやすい）。
+- 評価文の記号列は 21 文すべてで両者が異なる（アクセント句の区切り、核の位置、無声化）。
+  例: 「いい天気」は Mecari が「い]い」（頭高、正しい）、「橋の」は Open JTalk が「は[し]の」（尾高、正しい）で Mecari は平板。
+- **CER は 21 文と少なく、アクセントの誤りを測れない。音質とアクセントは聴取で判断する。**
+  比較ページ: `artifacts/vast/compare_clear_label/index.html`（Mac のローカル。JSUT 由来のため公開しない）。
+
 ---
 
 ## 計画中の実験

@@ -15,7 +15,8 @@
 - Clear-JP 2 本（`clear`: Open JTalk、`clear_label`: jsut-label + Mecari）は学習・評価済み（EXP-006）。
   利用者が聴き、どちらも聞き取れて問題なし、若干の濁りあり、と判断した。
 - Nano/Pico を 2 種類の教師で 4 本学習・評価済み（EXP-007）。聴き比べ: `artifacts/vast/compare_six/index.html`。
-  **次は利用者の聴取**（本線 `nano_label`・`pico_label` の濁り・明瞭さ）。
+  利用者が聴き、問題なしと判断した（2026-12-17）。配布形式の 6 本は Mac の `artifacts/vast/artifacts/*/models/` に取得済み
+  （SHA256: clear_label 7433c98c…、nano_label a07ea218…、pico_label f0da5664…）。JSUT 由来のため公開しない。
 - **G2P は Mecari に決定（2026-12-17、利用者）。** 本線は `clear_label` → `nano_label` → `pico_label`
   （jsut-label の人手ラベルで学習、推論は Mecari、無声化なし）。`clear`/`nano`/`pico`（Open JTalk）は比較用に残す。
   JSUT 以外のコーパスを足すときは、学習入力も Mecari の出力にする（`clear_mecari.yaml` の形）。

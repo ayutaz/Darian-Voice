@@ -1,8 +1,8 @@
 # 引き継ぎ
 
-最終更新: 2026-12-16。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
+最終更新: 2026-12-17。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
 
-## 現在の状態（2026-12-16 13:51 UTC 時点）
+## 現在の状態（2026-12-17 01:30 UTC 時点）
 
 - vast.ai インスタンス `66219555`（ラベル `darian-voice-jp`、RTX 3090、EPYC 7551P、$0.196/時）を利用者の承認で借りた。
   接続情報は `.env`（`python3 scripts/remote/discover.py --id 66219555 --write` で再生成できる）。
@@ -12,9 +12,11 @@
 - GPU スモークテスト（JSUT 120 文、全 24 段）が CUDA で通った。GPU / CPU の秒 / step は [training-cost.md](training-cost.md)。
 - 最初の GPU 学習は、CUDA の `avg_pool1d` の勾配の不具合で Reader が発散した（[experiments.md](experiments.md) EXP-004）。
   `darian/pool.py` で修正し、r1 以降をやり直した（aligner は流用）。
-- **実行中（14:47 UTC〜）**: tmux `darian-clear`（Open JTalk の G2P 出力で学習）と `darian-clear_label`
-  （jsut-label の人手ラベルで学習、推論は Mecari）。どちらも約 70 分の見込み。
-  終わったら `evaluate.sh clear --asr` / `evaluate.sh configs/ja/clear_label.yaml --asr` → `download_samples.sh` → 利用者が聴く。
+- Clear-JP 2 本（`clear`: Open JTalk、`clear_label`: jsut-label + Mecari）は学習・評価済み（EXP-006）。
+  利用者が聴き、どちらも聞き取れて問題なし、若干の濁りあり、と判断した。
+- **実行中（2026-12-17 01:25 UTC〜、約 1 時間）**: tmux `darian-nano`・`darian-pico`（教師 clear）と
+  `darian-nano_label`・`darian-pico_label`（教師 clear_label）。終わったら各名前で `evaluate.sh <name> --asr`
+  → `download_samples.sh` → 利用者が聴く。
 - G2P は Open JTalk と Mecari（pymecari）を選べる。JSUT では Mecari のほうが正確（EXP-005）。
 - インスタンスの停止・削除は利用者が判断する（Claude Code は行わない）。
 

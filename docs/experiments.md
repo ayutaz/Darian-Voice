@@ -105,7 +105,7 @@
 - 判断: 学習の入力は人手ラベル（`configs/ja/clear_label.yaml`）、推論の G2P は Mecari を試す。Open JTalk 版（`clear.yaml`）と比べる。
   jsut-label には無声化が無いので、ラベル版の声では推論時に無声化母音を有声に戻す（`devoice: false`）。
 
-## EXP-006 Clear-JP の初回学習（完了・実測。音質は聴取前）
+## EXP-006 Clear-JP の初回学習（完了・実測）
 
 - Git commit: `bff414b` 前後（avg_pool 修正後）。vast.ai RTX 3090、2 本を並行、各約 60 分、インスタンス費用は合計約 $0.6（13:15〜16:00 UTC、$0.196/時）。
 - データ: JSUT BASIC5000（train 4,799 / dev 100 / test 101）。設定: `configs/ja/clear.yaml` と `clear_label.yaml`。
@@ -121,6 +121,19 @@
   例: 「いい天気」は Mecari が「い]い」（頭高、正しい）、「橋の」は Open JTalk が「は[し]の」（尾高、正しい）で Mecari は平板。
 - **CER は 21 文と少なく、アクセントの誤りを測れない。音質とアクセントは聴取で判断する。**
   比較ページ: `artifacts/vast/compare_clear_label/index.html`（Mac のローカル。JSUT 由来のため公開しない）。
+- 利用者の聴取（2026-12-17、比較ページの 1・2 文目、少数の主観。MOS ではない）: どちらも聞き取れ、問題なし。
+  若干の濁りがある。2 本の優劣はつかなかった。→ 両方の教師から Nano/Pico を蒸留する（EXP-007）。
+- 後で見つけた点: 評価の実行時に `DARIAN_LABEL_DATA`（`/workspace/datasets/jsut/work_label`）が存在せず、
+  `runs/clear_label/frontend.json` が devoice=true に上書きされた（データは tmux に変数が渡る前の
+  `work/jsut_label` にあった）。採点・聴取したサンプルは学習時に正しい設定（devoice=false）で合成済みなので影響しない。
+  データを `work_label` に移し、stats.json が無いときは frontend.json を上書きしないよう直した。
+
+## EXP-007 Nano-JP / Pico-JP の蒸留（実行中）
+
+- 2026-12-17 01:25 UTC 開始、4 本を並行: `nano`・`pico`（教師 clear）、`nano_label`・`pico_label`（教師 clear_label）。
+  教師は設定の `teacher:` で選ぶ（`{teacher}` = `runs/<teacher>`）。
+- 開始時の速度（4 本並行）: nr 10〜11 it/s、nv1 15.6 it/s、Pico echo 11〜15 it/s。
+- 以前から、組み込み段のリスト引数（`require` の files）が展開されず、教師確認の段が必ず失敗していた。修正済み。
 
 ---
 

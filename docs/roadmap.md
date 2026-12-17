@@ -32,7 +32,7 @@
 - [~] Clear-JP の推論・評価（CER と比較ページは済み、聴取はまだ）
 - [ ] JA-A Vocoder 単体再構成、JA-F 帯域分析
 - [ ] JA-B 量子化の劣化検証
-- [ ] Nano-JP / Pico-JP 蒸留
+- [~] Nano-JP / Pico-JP 蒸留（2 種類の教師で 4 本実行中、EXP-007）
 - [ ] ベンチマーク（Python / C++）
 - [x] 日本語 C++ ネイティブ推論（音素列入力、C ABI。Python と一致を確認。[native-japanese.md](native-japanese.md)）
 - [ ] 日本語 C++ の WASM / device（ストリーミング）ビルド

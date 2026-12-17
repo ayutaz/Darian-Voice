@@ -1,10 +1,20 @@
 #!/usr/bin/env bash
-# Body of experiments_bf.sh; runs inside tmux. Usage: _experiments_bf.sh RUN...
+# Body of experiments_bf.sh; runs inside tmux.
+# Usage: _experiments_bf.sh [--out NAME] [--no-quant] RUN...
 set -euo pipefail
 # shellcheck source=scripts/vast/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
-out="$DARIAN_ARTIFACTS/exp_bf"
+name=exp_bf
+quant=1
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --out) name="$2"; shift 2 ;;
+    --no-quant) quant=0; shift ;;
+    *) die "unknown option $1" ;;
+  esac
+done
+out="$DARIAN_ARTIFACTS/$name"
 rec="$DARIAN_RUNS/$1/reconstruct"
 texts="$(py -c "import json,sys; print(json.load(open('$DARIAN_RUNS/$1/frontend.json'))['data'])")/texts.json"
 [[ -d "$rec/original" && -f "$texts" ]] || die "need $rec/original and $texts"
@@ -31,6 +41,7 @@ for run in "$@"; do
   py -m darian_jp.experiments.synth_items --model "$packed" --items "$texts" --ids "$rec/original" \
     --out "$out/predicted/$run"
   sets+=(--set "$run=$out/predicted/$run")
+  ((quant)) || continue
   # B: FP32 checkpoints vs FP16 / 8 / 6 / 5 / 4 bit (uncalibrated), and the distributed voice.
   py -m darian_jp.experiments.quantization --reader-ckpt "$reader" --vocoder-ckpt "$vocoder" \
     --packed "$packed" --items "$out/items.json" --audio "$rec"/original/*.wav \
@@ -40,6 +51,6 @@ done
 # F: band energies of the reconstruction and of each voice against the recordings.
 py -m darian_jp.experiments.band_analysis "${sets[@]}" --out "$out/bands"
 status=0
-for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+for pid in ${pids[@]+"${pids[@]}"}; do wait "$pid" || status=1; done
 ((status == 0)) || die "a quantization run failed; see $out/quantization-*.log"
 log "experiments B and F finished: $out"

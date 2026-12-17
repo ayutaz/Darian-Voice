@@ -42,7 +42,6 @@ def run(model, vocoder=None, sentences="configs/ja/eval_sentences.jsonl", repeat
     import soundfile as sf
 
     from .data.prepare import load_sentences
-    from .frontend.g2p import g2p
     from .inference.voice import JapaneseVoice
 
     torch.set_num_threads(threads)
@@ -50,7 +49,8 @@ def run(model, vocoder=None, sentences="configs/ja/eval_sentences.jsonl", repeat
     voice = JapaneseVoice.open(model, vocoder)
     cold_ms = (time.perf_counter() - t) * 1000
     rows = load_sentences(sentences)
-    inputs = [(r["id"], g2p(r["text"])[0] if phonemes else r["text"]) for r in rows]
+    # Phoneme input uses the voice's own frontend (sidecar g2p backend and devoicing).
+    inputs = [(r["id"], voice.symbols(text=r["text"])[0] if phonemes else r["text"]) for r in rows]
     first = None
     results = []
     for rep in range(repeats + 1):

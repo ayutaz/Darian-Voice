@@ -84,7 +84,20 @@ bash scripts/remote/download_samples.sh
 | Nano | 354 | 580 | 2.56 MiB |
 | Clear | 312 | 331 | 3.45 MiB |
 
-上流 README の 352 倍（Pico、AMD EPYC 9V74 の 1 スレッド）は別環境の値です。日本語の値は学習後に追加します。
+上流 README の 352 倍（Pico、AMD EPYC 9V74 の 1 スレッド）は別環境の値です。
+
+### 日本語の声
+
+学習済みの日本語の声（人手ラベル版、5 bit）、同じ Apple M4 Max、1 スレッド、固定 21 文、記号列入力
+（[詳細と再現コマンド](docs/benchmarks-ja.md)）:
+
+| 声 | Python 実時間倍率 | C++ 実時間倍率 | C++ ms/文 | C++ peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Pico-JP | 432–436 | 845–850 | 3.9 | 5.52 MiB |
+| Nano-JP | 381–387 | 697–698 | 4.9 | 6.16 MiB |
+| Clear-JP | 301–302 | 402 | 8.1 | 9.44 MiB |
+
+テキスト入力では Mecari の G2P が 1 文あたり約 0.6 ms（初回の読み込み約 0.56 秒）加わります。
 
 ## 文書
 

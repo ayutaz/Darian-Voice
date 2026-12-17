@@ -106,8 +106,22 @@ English voices on an Apple M4 Max, one thread
 | Clear | 312 | 331 | 3.45 MiB |
 
 The upstream README reports 352× for Pico on one AMD EPYC 9V74 thread
-([original README](docs/README.upstream.md)). Japanese numbers will be added
-after training.
+([original README](docs/README.upstream.md)).
+
+### Japanese voices
+
+Trained Japanese voices (hand-labelled main line, 5-bit), same Apple M4 Max,
+one thread, 21 fixed sentences, prosody-symbol input
+([details and commands, in Japanese](docs/benchmarks-ja.md)):
+
+| Voice | Python realtime × | C++ realtime × | C++ ms/sentence | C++ peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Pico-JP | 432–436 | 845–850 | 3.9 | 5.52 MiB |
+| Nano-JP | 381–387 | 697–698 | 4.9 | 6.16 MiB |
+| Clear-JP | 301–302 | 402 | 8.1 | 9.44 MiB |
+
+Text input adds Mecari G2P, about 0.6 ms per sentence (about 0.56 s to load
+on first use).
 
 ## Documentation
 

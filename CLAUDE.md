@@ -30,7 +30,7 @@ the user's explicit approval. Do not push to upstream (AustinAWay).
   autocast), touching `train_*.py`, `vocoder.py`, `critic.py`, `joint.py`,
   `dynamics.py`; the Japanese native engine adds `japanese.h` and friends.
 - `darian_jp/` — Japanese extension: `frontend/` (normalize, G2P via
-  pyopenjtalk-plus, prosody symbols, ID table, 36-dim accent features),
+  pyopenjtalk-plus or Google Mecari (pymecari, default), prosody symbols, ID table, 36-dim accent features),
   `data/` (corpus readers, preparation), `training/` (YAML pipeline, builtin
   stages), `inference/`, `evaluation/` (metrics, ASR CER, comparison page),
   `experiments/` (A: vocoder reconstruction, B: quantization, F: bands).
@@ -73,12 +73,15 @@ bash scripts/local/make_smoke_corpus.sh                  # macOS "Kyoko" test co
 ```sh
 bash scripts/remote/check_connection.sh && bash scripts/remote/sync_code.sh
 bash scripts/remote/setup.sh && bash scripts/remote/prepare.sh && bash scripts/remote/smoke_test.sh
-bash scripts/remote/train.sh clear      # tmux on the instance; survives SSH drops
+bash scripts/remote/train.sh clear_label  # main line; tmux on the instance; survives SSH drops
 bash scripts/remote/status.sh ; bash scripts/remote/logs.sh -f
 bash scripts/remote/download_samples.sh ; bash scripts/remote/download_results.sh
 ```
 
-Training stops after Clear; listen before running `nano` and `pico`.
+Main line (user's decision, 2026-12-17): G2P = Google Mecari; train on
+jsut-label symbols (`clear_label`, `nano_label`, `pico_label`). `clear`/`nano`/`pico`
+(Open JTalk) remain as baselines. Training stops after Clear; listen before
+running `nano_label` and `pico_label`.
 
 ## Conventions
 

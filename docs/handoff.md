@@ -17,7 +17,9 @@
 - **実行中（2026-12-17 01:25 UTC〜、約 1 時間）**: tmux `darian-nano`・`darian-pico`（教師 clear）と
   `darian-nano_label`・`darian-pico_label`（教師 clear_label）。終わったら各名前で `evaluate.sh <name> --asr`
   → `download_samples.sh` → 利用者が聴く。
-- G2P は Open JTalk と Mecari（pymecari）を選べる。JSUT では Mecari のほうが正確（EXP-005）。
+- **G2P は Mecari に決定（2026-12-17、利用者）。** 本線は `clear_label` → `nano_label` → `pico_label`
+  （jsut-label の人手ラベルで学習、推論は Mecari、無声化なし）。`clear`/`nano`/`pico`（Open JTalk）は比較用に残す。
+  JSUT 以外のコーパスを足すときは、学習入力も Mecari の出力にする（`clear_mecari.yaml` の形）。
 - インスタンスの停止・削除は利用者が判断する（Claude Code は行わない）。
 
 ## 確認済み（Mac、実測）
@@ -51,14 +53,14 @@ bash scripts/remote/sync_code.sh
 bash scripts/remote/setup.sh           # uv、venv、依存、GPU の確認
 bash scripts/remote/prepare.sh         # JSUT の取得と前処理（数十分、CPU）
 bash scripts/remote/smoke_test.sh      # 全段を数ステップ + GPU/CPU 速度比較
-bash scripts/remote/train.sh clear     # tmux で本学習。SSH が切れても続く
+bash scripts/remote/train.sh clear_label  # tmux で本学習（本線）。SSH が切れても続く
 bash scripts/remote/status.sh          # 進捗・損失・残り時間・推定費用
 bash scripts/remote/logs.sh -f
-bash scripts/remote/evaluate.sh clear --asr  # 学習後。CER は GPU の ASR
+bash scripts/remote/evaluate.sh clear_label --asr  # 学習後。CER は GPU の ASR
 bash scripts/remote/download_samples.sh && bash scripts/remote/download_results.sh
 ```
 
-学習は Clear で止める。利用者が聴いてから `nano` と `pico` を走らせる。
+学習は Clear で止める。利用者が聴いてから `nano_label` と `pico_label` を走らせる。
 結果は [experiments.md](experiments.md) に EXP-XXX で記録し、[training-cost.md](training-cost.md) に GPU の実測を書く。
 
 ## Claude Code がしてはいけないこと

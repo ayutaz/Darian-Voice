@@ -54,7 +54,7 @@ scripts/remote/sync_code.sh              # 2. コードを送る
 scripts/remote/setup.sh                  # 3. 環境を作る
 scripts/remote/prepare.sh                # 4. JSUT を用意する
 scripts/remote/smoke_test.sh             # 5. 全段を数ステップずつ通す
-scripts/remote/train.sh clear            # 6. Clear を学習する
+scripts/remote/train.sh clear_label      # 6. Clear を学習する（本線。G2P は Mecari）
 scripts/remote/status.sh                 # 7. 進み具合を見る
 scripts/remote/logs.sh -f                # 8. ログを追う
 scripts/remote/download_samples.sh       # 9. 評価音声を取り出す

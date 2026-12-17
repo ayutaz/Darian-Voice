@@ -191,8 +191,8 @@ scripts/vast/smoke_test.sh
 ### 始める
 
 ```sh
-scripts/remote/train.sh clear          # Mac から
-scripts/vast/train_clear.sh            # インスタンス上で
+scripts/remote/train.sh clear_label    # Mac から（本線: jsut-label で学習、G2P は Mecari）
+scripts/vast/train_clear_label.sh      # インスタンス上で
 ```
 
 対象は `aligner`・`clear`・`nano`・`pico`・`all` です。2 つ目の引数に段の名前を渡すと、その段だけを走らせます。
@@ -228,7 +228,7 @@ scripts/remote/resume.sh clear reader2     # 1 段だけ
 ## モデルと結果を取り出す
 
 ```sh
-scripts/remote/evaluate.sh clear        # 評価用の音声と指標を作る
+scripts/remote/evaluate.sh clear_label --asr  # 評価用の音声と指標を作る
 scripts/remote/download_samples.sh      # samples/ の wav と比較用 HTML
 scripts/remote/download_models.sh       # 書き出した .bin
 scripts/remote/download_results.sh      # 指標・レポート・progress.json・metrics.jsonl

@@ -2,7 +2,7 @@
 # accents, CC-BY-SA 4.0) instead of G2P output. At inference the voice reads
 # text with Google Mecari (pymecari); devoiced vowels are mapped to voiced
 # ones because jsut-label marks no devoicing.
-#   curl -LO https://raw.githubusercontent.com/sarulab-speech/jsut-label/master/e2e_symbol/phoneme.yaml
+# scripts/vast/prepare_dataset.sh downloads phoneme.yaml (pinned commit, sha256 checked).
 extends: clear.yaml
 name: clear_label
 data: ${DARIAN_LABEL_DATA:-work/jsut_label}

@@ -16,7 +16,7 @@ CUDA での学習は実装済みですが未検証です。進捗は [docs/roadm
 | 項目 | オリジナル | Darian-Voice-jp |
 | --- | --- | --- |
 | 言語 | 英語 | 英語（変更なし）＋日本語 |
-| フロントエンド | 英語正規化、CMUdict、綴り→発音モデル | Open JTalk（pyopenjtalk-plus）→ アクセント記号付き音素列。音素列の直接入力 |
+| フロントエンド | 英語正規化、CMUdict、綴り→発音モデル | Google Mecari（pymecari、既定）または Open JTalk（pyopenjtalk-plus）→ アクセント記号付き音素列。音素列の直接入力 |
 | Reader の入力 | 音素 ID、強勢、36 次元特徴 | 形は同じ。強勢の枠に高低アクセント（H/L）、モーラ・アクセント句の特徴 |
 | 学習 | CPU、手作業のコマンド | YAML パイプライン（再開あり）、`--device cuda`、AMP、JSONL ログ、vast.ai スクリプト |
 | 評価 | 聴取 | CER（音声認識）、MCD、LSD、MR-STFT、F0、帯域エネルギー、比較ページ |
@@ -33,7 +33,7 @@ CUDA での学習は実装済みですが未検証です。進捗は [docs/roadm
 | Clear-JP | 未学習 | 501,589 B（同上） | — |
 
 英語の合計には発音モデル 31,580 パラメータが含まれます。日本語には不要ですが、テキスト入力には
-Open JTalk の辞書（103 MB）が要ります。音素列入力なら辞書は不要です。
+G2P のモデルが要ります（Mecari 15〜26 MB が既定、または Open JTalk の辞書 103 MB）。音素列入力ならどちらも不要です。
 Reader・Vocoder・辞書・エンジンの内訳は [docs/architecture.md](docs/architecture.md)。
 
 ## インストール
@@ -66,7 +66,7 @@ bash scripts/remote/sync_code.sh
 bash scripts/remote/setup.sh
 bash scripts/remote/prepare.sh        # インスタンス上で JSUT（2.7 GB）を取得
 bash scripts/remote/smoke_test.sh
-bash scripts/remote/train.sh clear
+bash scripts/remote/train.sh clear_label   # 本線: jsut-label で学習、G2P は Mecari
 bash scripts/remote/status.sh
 bash scripts/remote/download_samples.sh
 ```

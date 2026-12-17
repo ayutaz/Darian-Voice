@@ -18,7 +18,7 @@ def main():
     src.add_argument("--text", help="Japanese text (kanji, hiragana or katakana)")
     src.add_argument("--phonemes", help="Prosody symbol string")
     p.add_argument("--fset", default="full", choices=FEATURE_SETS)
-    p.add_argument("--backend", default="openjtalk", choices=BACKENDS, help="G2P: Open JTalk or Google Mecari")
+    p.add_argument("--backend", default="mecari", choices=BACKENDS, help="G2P: Google Mecari (default) or Open JTalk")
     p.add_argument("--json", action="store_true", help="Print JSON")
     p.add_argument("--table", action="store_true", help="Print one row per token")
     a = p.parse_args()

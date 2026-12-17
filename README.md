@@ -20,7 +20,7 @@ implemented but unverified. See [docs/roadmap.md](docs/roadmap.md).
 | Area | Original Darian | Darian-Voice-jp |
 | --- | --- | --- |
 | Languages | English | English (unchanged) + Japanese |
-| Frontend | English normalizer, CMUdict lexicon, letter-to-sound model | Open JTalk (pyopenjtalk-plus) → accent-marked phoneme string; direct phoneme input |
+| Frontend | English normalizer, CMUdict lexicon, letter-to-sound model | Google Mecari (pymecari, default) or Open JTalk (pyopenjtalk-plus) → accent-marked phoneme string; direct phoneme input |
 | Reader input | phone IDs, stress, 36 descriptors | same shapes; Japanese pitch accent (H/L) in the stress slot, mora and accent-phrase descriptors |
 | Training | CPU, manual commands | YAML pipeline with resume, `--device cuda`, AMP, JSONL logs, vast.ai scripts |
 | Evaluation | listening | CER (ASR), MCD, LSD, MR-STFT, F0, band energy, comparison pages |
@@ -37,8 +37,8 @@ implemented but unverified. See [docs/roadmap.md](docs/roadmap.md).
 | Clear-JP | not trained | 501,589 B (smoke export) | — |
 
 English totals include a 31,580-parameter pronunciation model. Japanese voices
-need none, but text input needs the Open JTalk dictionary (103 MB); phoneme
-input needs no dictionary. Sizes of the reader, vocoder, dictionary and engine
+need none, but text input needs a G2P model: Mecari (15–26 MB, default) or the
+Open JTalk dictionary (103 MB); phoneme input needs neither. Sizes of the reader, vocoder, dictionary and engine
 are listed separately in [docs/architecture.md](docs/architecture.md).
 
 ## Install
@@ -84,7 +84,7 @@ bash scripts/remote/sync_code.sh
 bash scripts/remote/setup.sh
 bash scripts/remote/prepare.sh        # downloads JSUT on the instance (2.7 GB)
 bash scripts/remote/smoke_test.sh
-bash scripts/remote/train.sh clear
+bash scripts/remote/train.sh clear_label   # main line: jsut-label symbols, Mecari G2P
 bash scripts/remote/status.sh
 bash scripts/remote/download_samples.sh
 ```

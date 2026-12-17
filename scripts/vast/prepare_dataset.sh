@@ -130,6 +130,22 @@ else
 fi
 log "wav files: $(find "$CORPUS" -name '*.wav' | wc -l)"
 
+# --- jsut-label (manually checked phonemes and accents, CC-BY-SA 4.0) --------
+# Training symbols of the main line (clear_label, nano_label, pico_label).
+LABEL_COMMIT="1978271ca6212e1ea742da8f149160f5679e8971"
+LABEL_SHA256="3abe67a4e8fb05a080a0d65e4ddbf0070cfb1953c6d810488e18cfd07104591d"
+LABEL_DIR="$DARIAN_DATASETS/jsut-label"
+LABEL_RAW="https://raw.githubusercontent.com/sarulab-speech/jsut-label/$LABEL_COMMIT"
+mkdir -p "$LABEL_DIR"
+if [[ ! -f "$LABEL_DIR/phoneme.yaml" ]]; then
+  log "downloading jsut-label phoneme.yaml ($LABEL_COMMIT)"
+  curl -fsSL "$LABEL_RAW/e2e_symbol/phoneme.yaml" -o "$LABEL_DIR/phoneme.yaml.part"
+  mv "$LABEL_DIR/phoneme.yaml.part" "$LABEL_DIR/phoneme.yaml"
+fi
+[[ -f "$LABEL_DIR/LICENCE.txt" ]] || curl -fsSL "$LABEL_RAW/LICENCE.txt" -o "$LABEL_DIR/LICENCE.txt"
+echo "$LABEL_SHA256  $LABEL_DIR/phoneme.yaml" | sha256sum --quiet -c || die "sha256 mismatch for $LABEL_DIR/phoneme.yaml"
+log "jsut-label ready: $LABEL_DIR/phoneme.yaml"
+
 # --- prepare -----------------------------------------------------------------
 log "running darian_jp.prepare -> $DARIAN_DATA"
 py -m darian_jp.prepare --config configs/ja/jsut.yaml ${limit[@]+"${limit[@]}"}

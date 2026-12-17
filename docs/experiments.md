@@ -204,6 +204,31 @@
   MCD と F0 で見るのがよい。
 - 要約は Mac の `artifacts/vast/exp_bf/`（`bands/summary.md`、`quantization/<run>/summary.md`、図）。音声はインスタンスにだけある。
 
+## EXP-009 濁り対策の比較（本線 clear_label を土台に 3 通り。完了・実測。聴取待ち）
+
+- 2026-12-17 06:35〜07:00 UTC（約 25 分、RTX 3090）。設定 `configs/ja/clearx_{gta,reader,both}.yaml`。
+  clear_label の aligner・r2・mix・v3 を使い回し、新しい段だけを学習した。推論の計算量とファイルサイズは変わらない（どれも 501,590 B）。
+  - A `clearx_gta`: v3 から Vocoder を 3,000 step 微調整。入力は Reader の予測 mel（継続長と F0 は正解）と正解特徴量の混合（`train_vocoder --reader`）。
+  - B `clearx_reader`: r2 から r3（5,000 step、dynamics 0.5、articulation 0.23、ear）→ r4（4,000 step、Reader の critic 0.12）→ mix。Vocoder は v3。
+  - C `clearx_both`: B の Reader に合わせて A と同じ方法で Vocoder を微調整。
+- 根拠: コード調査で、日本語の設定では反平滑化の仕組み（Reader の critic、GTA、ear、articulation）がほぼ未使用と判明。
+  文献では GTA 微調整（HiFi-GAN、MOS 3.91→4.18）と Reader 出力への識別器（FastSpeech2 系で +0.05〜+0.4）が効く。
+
+| モデル | MCD-mel（test 20 文、原音と） | 標準偏差 | 2–4k rel | 4–8k rel | HNR 差 | かな CER 5bit（21 文） | 正解特徴量の再構成 MCD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| clear_label（基準） | 2.76 | 0.70 | −1.77 | +0.49 | +1.10 | 0.65% | 0.86 |
+| A clearx_gta | 2.79 | 0.69 | −1.79 | +0.54 | +0.97 | 0.65% | 0.92 |
+| B clearx_reader | 2.65 | 0.21 | −1.39 | −0.01 | +0.85 | 0.43% | —（v3 と同じ） |
+| C clearx_both | 2.63 | 0.21 | −1.89 | −0.37 | +1.14 | 0.65% | 0.90 |
+
+- B と C は MCD が 0.1 dB 下がり、文ごとのばらつき（標準偏差）が 0.70→0.21 と大きく減った（外れ値の文が無くなった）。
+  B は 2–4 kHz の不足が少し減り（−1.77→−1.39）、高域の過不足もほぼ 0 になった。
+- A（GTA）は MCD・帯域ともほぼ変化なし。正解特徴量からの再構成は 0.86→0.92 とわずかに悪化（予測特徴量に寄せた分）。
+  GTA の効果は MCD に出にくいとされるので、聴取で判断する。
+- 差は 20 文で 0.1 dB 程度と小さい。**音質の判断は聴取で行う。**
+  比較ページ（Mac のローカル、公開しない）: `artifacts/vast/compare_exp009_test/index.html`（原音と並べる）、
+  `artifacts/vast/compare_exp009_eval/index.html`（評価文 21 文）。
+
 ---
 
 ## 計画中の実験

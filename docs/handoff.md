@@ -2,7 +2,7 @@
 
 最終更新: 2026-12-17。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
 
-## 現在の状態（2026-12-17 07:30 UTC 時点）
+## 現在の状態（2026-12-17 08:00 UTC 時点）
 
 - vast.ai インスタンス `66219555`（ラベル `darian-voice-jp`、RTX 3090、EPYC 7551P、$0.196/時）を利用者の承認で借りた。
   接続情報は `.env`（`python3 scripts/remote/discover.py --id 66219555 --write` で再生成できる）。
@@ -20,6 +20,9 @@
 - JA-B（量子化）と JA-F（帯域）を本線 3 本で実施（EXP-008）。濁りの主因は Reader の予測で、量子化と Vocoder は小さい。
   要約は Mac の `artifacts/vast/exp_bf/`。
 - 濁り対策の比較（EXP-009: GTA、Reader の損失強化と critic、両方）は、聴取で違いが分からなかった。本線は clear_label のまま。
+- Mac 側（2026-12-17）: 推論速度（[benchmarks-ja.md](benchmarks-ja.md)）、ブラウザ版 WASM（[web-japanese.md](web-japanese.md)、`python -m darian_jp.web`）、Unity 向け C ABI（[unity.md](unity.md)、`bindings/unity`）を作り、ネイティブ C++ と一致を確認。
+  生成物（JSUT の声を含むページ・プラグイン）は `artifacts/`・`work/` にだけ置き、公開しない。
+- vast.ai の GPU 作業はすべて完了。インスタンスは利用者が停止する。
 - **G2P は Mecari に決定（2026-12-17、利用者）。** 本線は `clear_label` → `nano_label` → `pico_label`
   （jsut-label の人手ラベルで学習、推論は Mecari、無声化なし）。`clear`/`nano`/`pico`（Open JTalk）は比較用に残す。
   JSUT 以外のコーパスを足すときは、学習入力も Mecari の出力にする（`clear_mecari.yaml` の形）。

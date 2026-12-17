@@ -35,7 +35,8 @@
 - [x] Nano-JP / Pico-JP 蒸留（EXP-007。利用者の聴取で問題なし）
 - [x] ベンチマーク（Python / C++）（Mac の実測。[benchmarks-ja.md](benchmarks-ja.md)）
 - [x] 日本語 C++ ネイティブ推論（音素列入力、C ABI。Python と一致を確認。[native-japanese.md](native-japanese.md)）
-- [ ] 日本語 C++ の WASM / device（ストリーミング）ビルド
+- [x] 日本語 C++ の WASM ビルド（記号列入力。Node・ヘッドレス Chrome でネイティブと一致。[web-japanese.md](web-japanese.md)）
+- [ ] 日本語 C++ の device（ストリーミング・窓分割）ビルド（ESP32 の前提。[native-japanese.md](native-japanese.md) §9）
 
 ## マイルストーン 3: 品質改善（P2）
 
@@ -47,7 +48,7 @@
 
 ## マイルストーン 4: 展開（P3）
 
-- [ ] WebAssembly（既存 web.py の wasm カーネル + JS 側に日本語特徴量）
+- [~] WebAssembly（エンジン全体を wasm32 に。記号列入力のデモページあり。ブラウザでの G2P は未対応、候補は [web-japanese.md](web-japanese.md)）
 - [ ] ESP32-S3（音素列入力で辞書不要、PSRAM、ストリーミング）
 - [~] Unity 向け C ABI（`bindings/unity`、[unity.md](unity.md)。macOS arm64 で .NET・Unity 同梱 Mono・Unity 2022.3 バッチで CLI とビット一致。Windows・iOS・Android 実機、IL2CPP は未確認）
 - [ ] Hugging Face Model Card・公開準備（**JSUT 由来の重みは公開条件の確認が先**）

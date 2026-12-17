@@ -1,0 +1,56 @@
+# Anti-smoothing experiment (B: reader anti-smoothing losses and critic) on top of clear_label: reuses its aligner, r2,
+# mix and v3 checkpoints ({teacher} = runs/clear_label) and trains only the new stages.
+# EXP-009 compares clearx_gta, clearx_reader and clearx_both. Inference cost is unchanged.
+extends: clear_label.yaml
+name: clearx_reader
+teacher: clear_label
+jobs: 2
+stages:
+  - name: require
+    kind: builtin
+    function: require
+    params: {files: ["{teacher}/r2/ema-20000.pt", "{teacher}/mix/reader.pt", "{teacher}/v3/ema-3600.pt",
+                     "{teacher}/aligner/ema-14000.pt", "{data}/items.json"]}
+  # Longer, stronger anti-smoothing losses than r3 (dynamics 0.37 for 1,000 steps), plus the
+  # recognizer contrast ("ear"), then a trajectory GAN on the 85-dim features.
+  - name: r3
+    module: darian.train_reader
+    depends: [require]
+    args: {start: "{teacher}/r2/ema-20000.pt", edges: true, steps: 12000, until: 5000, lr: 0.00044, warm: 165,
+           drop: 0.108, crop: 151, dynamics: 0.5, articulation: 0.23, ear: "{teacher}/aligner/ema-14000.pt",
+           seed: 952781, every: 1000}
+  - name: r4
+    module: darian.train_reader
+    depends: [r3]
+    args: {start: "{stage:r3}/ema-5000.pt", edges: true, steps: 8000, until: 4000, lr: 0.0003, warm: 200,
+           drop: 0.1, crop: 151, critic: 0.12, dynamics: 0.37, articulation: 0.15, seed: 615201, every: 1000}
+  - name: mix
+    kind: builtin
+    function: mix
+    depends: [r4]
+    params: {previous: "{teacher}/r2/ema-20000.pt", final: "{stage:r4}/ema-4000.pt", out: "{out}/reader.pt"}
+  - name: samples_fp32
+    kind: builtin
+    function: synthesize
+    depends: [mix]
+    params: {reader: "{stage:mix}/reader.pt", vocoder: "{teacher}/v3/ema-3600.pt", out: "{out}"}
+  - name: export_temp
+    kind: builtin
+    function: export
+    depends: [samples_fp32]
+    params: {reader: "{stage:mix}/reader.pt", vocoder: "{teacher}/v3/ema-3600.pt", out: "{out}/clear-temp.bin", bits: 5}
+  - name: balance
+    kind: builtin
+    function: balance
+    depends: [export_temp]
+    params: {voice: "{stage:export_temp}/clear-temp.bin", reader: "{stage:mix}/reader.pt", out: "{out}/final.pt"}
+  - name: export
+    kind: builtin
+    function: export
+    depends: [balance]
+    params: {reader: "{stage:balance}/final.pt", vocoder: "{teacher}/v3/ema-3600.pt", out: "{out}/clear-jp.bin", bits: 5}
+  - name: samples_5bit
+    kind: builtin
+    function: synthesize
+    depends: [export]
+    params: {model: "{stage:export}/clear-jp.bin", out: "{out}"}

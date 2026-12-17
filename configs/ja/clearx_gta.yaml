@@ -1,0 +1,50 @@
+# Anti-smoothing experiment (A: vocoder fine-tuned on predicted features) on top of clear_label: reuses its aligner, r2,
+# mix and v3 checkpoints ({teacher} = runs/clear_label) and trains only the new stages.
+# EXP-009 compares clearx_gta, clearx_reader and clearx_both. Inference cost is unchanged.
+extends: clear_label.yaml
+name: clearx_gta
+teacher: clear_label
+jobs: 2
+stages:
+  - name: require
+    kind: builtin
+    function: require
+    params: {files: ["{teacher}/r2/ema-20000.pt", "{teacher}/mix/reader.pt", "{teacher}/v3/ema-3600.pt",
+                     "{teacher}/aligner/ema-14000.pt", "{data}/items.json"]}
+  # Vocoder fine-tuned on reader-predicted mel (ground-truth durations and F0), mixed with real features.
+  - name: v4
+    module: darian.train_vocoder
+    depends: [require]
+    args: {model: base, start: "{teacher}/v3/ema-3600.pt", reader: "{teacher}/mix/reader.pt", steps: 8000, until: 3000,
+           lr: 0.0003, warm: 200, frames: 45, aug: 0.3, critic: 0.54, phase: true, stream: true, dev: 16,
+           seed: 270419, every: 1000}
+  - name: reconstruct
+    kind: builtin
+    function: reconstruct
+    depends: [v4]
+    params: {vocoder: "{stage:v4}/ema-3000.pt", out: "{out}", split: test, count: 20}
+  - name: samples_fp32
+    kind: builtin
+    function: synthesize
+    depends: [v4]
+    params: {reader: "{teacher}/mix/reader.pt", vocoder: "{stage:v4}/ema-3000.pt", out: "{out}"}
+  - name: export_temp
+    kind: builtin
+    function: export
+    depends: [samples_fp32]
+    params: {reader: "{teacher}/mix/reader.pt", vocoder: "{stage:v4}/ema-3000.pt", out: "{out}/clear-temp.bin", bits: 5}
+  - name: balance
+    kind: builtin
+    function: balance
+    depends: [export_temp]
+    params: {voice: "{stage:export_temp}/clear-temp.bin", reader: "{teacher}/mix/reader.pt", out: "{out}/final.pt"}
+  - name: export
+    kind: builtin
+    function: export
+    depends: [balance]
+    params: {reader: "{stage:balance}/final.pt", vocoder: "{stage:v4}/ema-3000.pt", out: "{out}/clear-jp.bin", bits: 5}
+  - name: samples_5bit
+    kind: builtin
+    function: synthesize
+    depends: [export]
+    params: {model: "{stage:export}/clear-jp.bin", out: "{out}"}

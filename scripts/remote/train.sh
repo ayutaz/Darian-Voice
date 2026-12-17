@@ -9,11 +9,15 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 target="$1"
 shift
 case "$target" in
-  clear | clear_label | clear_mecari | nano | nano_label | pico | pico_label | all | aligner) ;;
+  clear | clear_label | clear_mecari | nano | nano_label | pico | pico_label | all | aligner | clearx_*) ;;
   *) die "unknown target '$target' (use clear, clear_label, clear_mecari, nano, nano_label, pico, pico_label, all or aligner)" ;;
 esac
 require_remote_project
-run_vast_notty "train_$target.sh" "$@"
+if [[ -f "$REPO_ROOT/scripts/vast/train_$target.sh" ]]; then
+  run_vast_notty "train_$target.sh" "$@"
+else
+  run_vast_notty train_target.sh "$target" "$@"
+fi
 log "running in the background on the instance. Next:"
 log "  scripts/remote/status.sh        progress, GPU, tmux sessions"
 log "  scripts/remote/logs.sh -f $target  follow the log (Ctrl-C stops following only)"

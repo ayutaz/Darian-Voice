@@ -1,0 +1,49 @@
+# Anti-smoothing experiment (C: A and B together) on top of clear_label. Uses the reader of
+# clearx_reader (run that first) and the vocoder recipe of clearx_gta, fine-tuned on that
+# reader's predictions. EXP-009 compares clearx_gta, clearx_reader and clearx_both.
+extends: clear_label.yaml
+name: clearx_both
+teacher: clear_label
+jobs: 2
+stages:
+  - name: require
+    kind: builtin
+    function: require
+    params: {files: ["{runs}/clearx_reader/mix/reader.pt", "{runs}/clearx_reader/mix/args.json",
+                     "{teacher}/v3/ema-3600.pt", "{data}/items.json"]}
+  - name: v4
+    module: darian.train_vocoder
+    depends: [require]
+    args: {model: base, start: "{teacher}/v3/ema-3600.pt", reader: "{runs}/clearx_reader/mix/reader.pt",
+           steps: 8000, until: 3000, lr: 0.0003, warm: 200, frames: 45, aug: 0.3, critic: 0.54, phase: true,
+           stream: true, dev: 16, seed: 270419, every: 1000}
+  - name: reconstruct
+    kind: builtin
+    function: reconstruct
+    depends: [v4]
+    params: {vocoder: "{stage:v4}/ema-3000.pt", out: "{out}", split: test, count: 20}
+  - name: samples_fp32
+    kind: builtin
+    function: synthesize
+    depends: [v4]
+    params: {reader: "{runs}/clearx_reader/mix/reader.pt", vocoder: "{stage:v4}/ema-3000.pt", out: "{out}"}
+  - name: export_temp
+    kind: builtin
+    function: export
+    depends: [samples_fp32]
+    params: {reader: "{runs}/clearx_reader/mix/reader.pt", vocoder: "{stage:v4}/ema-3000.pt", out: "{out}/clear-temp.bin", bits: 5}
+  - name: balance
+    kind: builtin
+    function: balance
+    depends: [export_temp]
+    params: {voice: "{stage:export_temp}/clear-temp.bin", reader: "{runs}/clearx_reader/mix/reader.pt", out: "{out}/final.pt"}
+  - name: export
+    kind: builtin
+    function: export
+    depends: [balance]
+    params: {reader: "{stage:balance}/final.pt", vocoder: "{stage:v4}/ema-3000.pt", out: "{out}/clear-jp.bin", bits: 5}
+  - name: samples_5bit
+    kind: builtin
+    function: synthesize
+    depends: [export]
+    params: {model: "{stage:export}/clear-jp.bin", out: "{out}"}

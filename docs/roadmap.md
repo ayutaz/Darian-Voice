@@ -49,7 +49,7 @@
 
 - [ ] WebAssembly（既存 web.py の wasm カーネル + JS 側に日本語特徴量）
 - [ ] ESP32-S3（音素列入力で辞書不要、PSRAM、ストリーミング）
-- [ ] Unity 向け C ABI
+- [~] Unity 向け C ABI（`bindings/unity`、[unity.md](unity.md)。macOS arm64 で .NET・Unity 同梱 Mono・Unity 2022.3 バッチで CLI とビット一致。Windows・iOS・Android 実機、IL2CPP は未確認）
 - [ ] Hugging Face Model Card・公開準備（**JSUT 由来の重みは公開条件の確認が先**）
 - [ ] Web デモ、OSS リリース
 

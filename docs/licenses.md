@@ -64,11 +64,21 @@ Darian-Voice-jp に関わるコード、重み、辞書、コーパス、評価�
 | ESPnet（`pyopenjtalk_g2p_prosody` の記号体系） | Apache-2.0 | 記号の体系（`^ $ ? # [ ] _`）とアルゴリズムに合わせた。darian_jp/frontend/g2p.py は同じ正規表現と分岐で書き直した再実装（ESPnet のファイルを取り込んではいない）。短い規則の再実装なので通常は問題にならないが、念のため出典として ESPnet（Apache-2.0）と Kurihara et al., IEICE 2021 を docs に明記しておく（判断） |
 | piper-plus（ayutaz） | MIT | 記号体系と A1/A2/A3 特徴の考え方を参考。コードは取り込んでいない |
 | sanoTTS-jp（ayutaz） | コードは MIT、**重みは別ライセンス**（LicenseRef-sanoTTS-jp-Model-1.0） | かな＋アクセント記号のテーブル方式を参考。重みは使わない |
-| Google Mecari | Apache-2.0 | 比較の候補のみ |
 | jpreprocess | BSD-3-Clause | 比較の候補のみ（Rust 版 Open JTalk） |
 | Wavehax | **LICENSE ファイル無し** | コードは取り込めない（論文からの再実装なら可） |
 
 ---
+
+## 2.2 G2P: Google Mecari（本線、2026-12-17 から）
+
+| 対象 | ライセンス | 扱い |
+| --- | --- | --- |
+| pymecari 0.1.0（Python バインディング、`libmecari_capi` を同梱） | Apache-2.0（`pymecari-0.1.0.dist-info/licenses/LICENSE`） | `ja` extra の依存。再配布はしていない |
+| Mecari 本体（Copyright Google LLC） | Apache-2.0（pymecari の METADATA による） | 同上 |
+| Mecari のモデル（`models-20261212`、15〜26 MB） | Apache-2.0（pymecari の METADATA による。**一次資料の google/mecari のリリースは未確認**） | 初回の解析時に実行時に取得し、`~/.cache/pymecari` に置く。リポジトリにも声のファイルにも含めない |
+
+- 配布物（声のファイル・WASM・ESP32 のビルド）に Mecari のモデルを同梱する場合は、その前に google/mecari のリリースのライセンスと NOTICE を一次資料で確かめる。
+- jsut-label（学習入力の人手ラベル）は CC-BY-SA 4.0。`prepare_dataset.sh` が固定したコミットから取得する。
 
 ## 3. Python の依存ライブラリ
 

@@ -2,7 +2,7 @@
 
 最終更新: 2026-12-17。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
 
-## 現在の状態（2026-12-17 02:20 UTC 時点）
+## 現在の状態（2026-12-17 05:40 UTC 時点）
 
 - vast.ai インスタンス `66219555`（ラベル `darian-voice-jp`、RTX 3090、EPYC 7551P、$0.196/時）を利用者の承認で借りた。
   接続情報は `.env`（`python3 scripts/remote/discover.py --id 66219555 --write` で再生成できる）。
@@ -17,6 +17,8 @@
 - Nano/Pico を 2 種類の教師で 4 本学習・評価済み（EXP-007）。聴き比べ: `artifacts/vast/compare_six/index.html`。
   利用者が聴き、問題なしと判断した（2026-12-17）。配布形式の 6 本は Mac の `artifacts/vast/artifacts/*/models/` に取得済み
   （SHA256: clear_label 7433c98c…、nano_label a07ea218…、pico_label f0da5664…）。JSUT 由来のため公開しない。
+- JA-B（量子化）と JA-F（帯域）を本線 3 本で実施（EXP-008）。濁りの主因は Reader の予測で、量子化と Vocoder は小さい。
+  要約は Mac の `artifacts/vast/exp_bf/`。
 - **G2P は Mecari に決定（2026-12-17、利用者）。** 本線は `clear_label` → `nano_label` → `pico_label`
   （jsut-label の人手ラベルで学習、推論は Mecari、無声化なし）。`clear`/`nano`/`pico`（Open JTalk）は比較用に残す。
   JSUT 以外のコーパスを足すときは、学習入力も Mecari の出力にする（`clear_mecari.yaml` の形）。

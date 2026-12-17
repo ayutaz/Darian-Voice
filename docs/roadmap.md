@@ -30,8 +30,8 @@
 - [x] 学習速度と費用の実測（`docs/training-cost.md` に記録）
 - [x] Clear-JP 本学習（Open JTalk 版と人手ラベル版。EXP-006）
 - [x] Clear-JP の推論・評価（CER・比較ページ・利用者の聴取）
-- [~] JA-A Vocoder 単体再構成（Clear 2 本で MCD-mel 0.86 dB）、JA-F 帯域分析（未実行）
-- [ ] JA-B 量子化の劣化検証
+- [x] JA-A Vocoder 単体再構成（Clear 2 本で MCD-mel 0.86 dB）、JA-F 帯域分析（EXP-008）
+- [x] JA-B 量子化の劣化検証（EXP-008。配布 5bit は MCD 0.5〜0.8 dB）
 - [x] Nano-JP / Pico-JP 蒸留（EXP-007。利用者の聴取で問題なし）
 - [ ] ベンチマーク（Python / C++）
 - [x] 日本語 C++ ネイティブ推論（音素列入力、C ABI。Python と一致を確認。[native-japanese.md](native-japanese.md)）

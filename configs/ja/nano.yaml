@@ -4,13 +4,13 @@ name: nano
 runs: ${DARIAN_RUNS:-runs}
 device: ${DARIAN_DEVICE:-cuda}
 threads: 4
+teacher: clear   # run folder of the Clear teacher ({teacher} below)
 jobs: 2
-teacher_reader: "{runs}/clear/mix/reader.pt"
 stages:
   - name: teacher
     kind: builtin
     function: require
-    params: {files: ["{runs}/clear/mix/reader.pt", "{runs}/clear/v3/ema-3600.pt", "{data}/items.json"]}
+    params: {files: ["{teacher}/mix/reader.pt", "{teacher}/v3/ema-3600.pt", "{data}/items.json"]}
   - name: nr
     module: darian.train_reader
     depends: [teacher]
@@ -29,7 +29,7 @@ stages:
   - name: echo
     module: darian.train_echo
     depends: [nr, nv2]
-    args: {reader: "{runs}/clear/mix/reader.pt", wave: "{runs}/clear/v3/ema-3600.pt",
+    args: {reader: "{teacher}/mix/reader.pt", wave: "{teacher}/v3/ema-3600.pt",
            start: "{stage:nr}/ema-3750.pt", decoder: "{stage:nv2}/ema-1000.pt", model: micro, c: 48,
            steps: 62250, until: 25000, lr: 0.00148, warm: 288, crop: 132, drop: 0.039, seed: 581928}
   - name: export

@@ -1,0 +1,43 @@
+import json
+
+from darian_jp.config import load
+from darian_jp.training.pipeline import Pipeline
+from darian_jp.training.stages import frontend_info
+
+
+def test_teacher_defaults_to_clear():
+    pipe = Pipeline({"name": "x", "data": "d", "runs": "r", "stages": []})
+    assert pipe.fill("{teacher}/mix/reader.pt", "s") == "r/clear/mix/reader.pt"
+
+
+def test_label_students_use_the_label_teacher_and_data(monkeypatch):
+    monkeypatch.setenv("DARIAN_LABEL_DATA", "/w/work_label")
+    monkeypatch.setenv("DARIAN_RUNS", "/w/runs")
+    for name in ("nano_label", "pico_label"):
+        cfg = load(f"configs/ja/{name}.yaml")
+        pipe = Pipeline(cfg)
+        files = [pipe.fill(f, "teacher") for f in pipe.stages["teacher"]["params"]["files"]]
+        assert files == ["/w/runs/clear_label/mix/reader.pt", "/w/runs/clear_label/v3/ema-3600.pt",
+                         "/w/work_label/items.json"]
+        assert cfg["dataset"]["g2p"] == "mecari"
+        assert cfg["dataset"]["labels"]
+        base = load(f"configs/ja/{name.split('_')[0]}.yaml")
+        assert [s["name"] for s in cfg["stages"]] == [s["name"] for s in base["stages"]]
+
+
+def test_frontend_info_without_stats(tmp_path):
+    labelled = Pipeline({"name": "x", "data": str(tmp_path), "dataset": {"labels": "p.yaml", "g2p": "mecari"}})
+    assert frontend_info(labelled)["devoice"] is False
+    plain = Pipeline({"name": "x", "data": str(tmp_path)})
+    assert frontend_info(plain)["devoice"] is True
+
+
+def test_missing_data_keeps_the_recorded_frontend(tmp_path):
+    run = tmp_path / "runs" / "x"
+    run.mkdir(parents=True)
+    recorded = {"lang": "ja", "fset": "full", "g2p": "mecari", "devoice": False, "data": "elsewhere"}
+    (run / "frontend.json").write_text(json.dumps(recorded))
+    pipe = Pipeline({"name": "x", "data": str(tmp_path / "missing"), "runs": str(tmp_path / "runs"), "stages": []},
+                    log=lambda *_: None)
+    pipe.execute([])
+    assert json.loads((run / "frontend.json").read_text()) == recorded

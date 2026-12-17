@@ -43,8 +43,11 @@ def mix(pipe, name, previous, final, out, shares=None, default=0.05):
 def frontend_info(pipe):
     stats = pipe.data / "stats.json"
     info = json.loads(stats.read_text()) if stats.is_file() else {}
-    backend = info.get("g2p") or pipe.cfg.get("dataset", {}).get("g2p", "openjtalk")
-    return {"lang": "ja", "fset": info.get("fset", "full"), "g2p": backend, "devoice": info.get("devoice", True),
+    dataset = pipe.cfg.get("dataset", {})
+    backend = info.get("g2p") or dataset.get("g2p", "openjtalk")
+    # jsut-label symbols carry no devoicing, so a labelled run is never devoiced.
+    devoice = info.get("devoice", not dataset.get("labels"))
+    return {"lang": "ja", "fset": info.get("fset", "full"), "g2p": backend, "devoice": devoice,
             "data": str(pipe.data)}
 
 

@@ -48,12 +48,12 @@ py() {
 config_for() {
   case "$1" in
     aligner | clear) echo "configs/ja/clear.yaml" ;;
-    clear_label | clear_mecari) echo "configs/ja/$1.yaml" ;;
+    clear_label | clear_mecari | nano_label | pico_label) echo "configs/ja/$1.yaml" ;;
     nano) echo "configs/ja/nano.yaml" ;;
     pico) echo "configs/ja/pico.yaml" ;;
     smoke) echo "configs/ja/smoke.yaml" ;;
     *.yaml) echo "$1" ;;
-    *) die "unknown target '$1' (use aligner, clear, clear_label, clear_mecari, nano, pico or smoke)" ;;
+    *) die "unknown target '$1' (use aligner, clear, clear_label, clear_mecari, nano, nano_label, pico, pico_label or smoke)" ;;
   esac
 }
 

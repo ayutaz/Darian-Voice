@@ -4,16 +4,17 @@ name: pico
 runs: ${DARIAN_RUNS:-runs}
 device: ${DARIAN_DEVICE:-cuda}
 threads: 4
+teacher: clear   # run folder of the Clear teacher ({teacher} below)
 jobs: 1
 stages:
   - name: teacher
     kind: builtin
     function: require
-    params: {files: ["{runs}/clear/mix/reader.pt", "{runs}/clear/v3/ema-3600.pt", "{data}/items.json"]}
+    params: {files: ["{teacher}/mix/reader.pt", "{teacher}/v3/ema-3600.pt", "{data}/items.json"]}
   - name: echo
     module: darian.train_echo
     depends: [teacher]
-    args: {reader: "{runs}/clear/mix/reader.pt", wave: "{runs}/clear/v3/ema-3600.pt", model: nano, c: 32,
+    args: {reader: "{teacher}/mix/reader.pt", wave: "{teacher}/v3/ema-3600.pt", model: nano, c: 32,
            steps: 83500, until: 35000, lr: 0.00224, warm: 480, crop: 124, drop: 0.021, seed: 955170, every: 5000}
   - name: export_temp
     kind: builtin

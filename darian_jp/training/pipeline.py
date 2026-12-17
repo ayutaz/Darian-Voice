@@ -15,7 +15,8 @@ A configuration lists stages. Each stage is one of:
 
 Arguments may use ``{data}``, ``{run}`` (this configuration's run folder),
 ``{runs}`` (the parent folder), ``{out}`` (this stage's folder),
-``{stage:NAME}`` (another stage's folder) and ``{python}``.
+``{stage:NAME}`` (another stage's folder), ``{teacher}`` (the run folder of the
+configuration named by ``teacher``, default ``clear``) and ``{python}``.
 The pipeline state is recorded in ``<run>/pipeline.json``.
 """
 
@@ -28,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-_REF = re.compile(r"\{(data|run|runs|out|python|stage:[\w.-]+)\}")
+_REF = re.compile(r"\{(data|run|runs|out|python|teacher|stage:[\w.-]+)\}")
 
 
 class Pipeline:
@@ -68,6 +69,8 @@ class Pipeline:
                 return str(self.out(name))
             if key == "python":
                 return self.python
+            if key == "teacher":
+                return str(self.runs / self.cfg.get("teacher", "clear"))
             return str(self.out(key.split(":", 1)[1]))
 
         return _REF.sub(sub, str(value))
@@ -235,7 +238,10 @@ class Pipeline:
             from .stages import frontend_info
 
             self.run.mkdir(parents=True, exist_ok=True)
-            (self.run / "frontend.json").write_text(json.dumps(frontend_info(self), indent=1))
+            sidecar = self.run / "frontend.json"
+            # Without stats.json (data not prepared yet, or moved) keep what the run was trained with.
+            if (self.data / "stats.json").is_file() or not sidecar.is_file():
+                sidecar.write_text(json.dumps(frontend_info(self), indent=1))
         if dry:
             for n in pending:
                 self.start(n, dry=True)

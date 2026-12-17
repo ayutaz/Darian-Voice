@@ -1,0 +1,10 @@
+# Nano-JP distilled from the Clear-JP trained on jsut-label symbols (clear_label.yaml).
+# Same data and frontend as that teacher: jsut-label symbols for training,
+# Google Mecari (pymecari) at inference, no devoiced vowels.
+extends: nano.yaml
+name: nano_label
+teacher: clear_label
+data: ${DARIAN_LABEL_DATA:-work/jsut_label}
+dataset:
+  labels: ${DARIAN_DATASETS:-datasets}/jsut-label/phoneme.yaml
+  g2p: mecari

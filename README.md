@@ -10,10 +10,12 @@ English command line unchanged and adds a Japanese frontend, a reproducible
 Japanese training pipeline for vast.ai GPUs, evaluation tools and a study of
 the "muddy" sound of ultra-light voices.
 
-**Status (2026-12-16):** the Japanese pipeline runs end to end in CPU smoke
-tests. **No Japanese voice has been trained yet**, so there are no Japanese
-weights, quality results or Japanese speed benchmarks. CUDA training is
-implemented but unverified. See [docs/roadmap.md](docs/roadmap.md).
+**Status (2026-12-17):** Pico-JP, Nano-JP and Clear-JP have been trained on
+JSUT with CUDA (vast.ai RTX 3090), evaluated (ASR CER, MCD, band analysis,
+quantization) and listened to. The weights are **not published**: JSUT allows
+non-commercial research use only ([docs/licenses.md](docs/licenses.md)).
+Results: [docs/experiments.md](docs/experiments.md); next steps:
+[docs/roadmap.md](docs/roadmap.md).
 
 ## What is different from the original
 
@@ -32,9 +34,9 @@ implemented but unverified. See [docs/roadmap.md](docs/roadmap.md).
 | Pico (English) | released upstream | 49,922 B | 93,087 |
 | Nano (English) | released upstream | 98,761 B | 161,543 |
 | Clear (English) | released upstream | 503,368 B | 756,399 |
-| Pico-JP | not trained | 48,143 B (smoke export) | 60,601 |
-| Nano-JP | not trained | 96,982 B (smoke export) | — |
-| Clear-JP | not trained | 501,589 B (smoke export) | — |
+| Pico-JP | trained on JSUT, not published | 48,144 B | 60,601 |
+| Nano-JP | trained on JSUT, not published | 96,983 B | — |
+| Clear-JP | trained on JSUT, not published | 501,590 B | — |
 
 English totals include a 31,580-parameter pronunciation model. Japanese voices
 need none, but text input needs a G2P model: Mecari (15–26 MB, default) or the

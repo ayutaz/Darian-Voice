@@ -128,11 +128,29 @@
   `work/jsut_label` にあった）。採点・聴取したサンプルは学習時に正しい設定（devoice=false）で合成済みなので影響しない。
   データを `work_label` に移し、stats.json が無いときは frontend.json を上書きしないよう直した。
 
-## EXP-007 Nano-JP / Pico-JP の蒸留（実行中）
+## EXP-007 Nano-JP / Pico-JP の蒸留（完了・実測。音質は聴取前）
 
-- 2026-12-17 01:25 UTC 開始、4 本を並行: `nano`・`pico`（教師 clear）、`nano_label`・`pico_label`（教師 clear_label）。
+- 2026-12-17 01:25〜02:13 UTC、4 本を並行（RTX 3090 1 枚、約 50 分）: `nano`・`pico`（教師 clear、Open JTalk）、
+  `nano_label`・`pico_label`（教師 clear_label、jsut-label で学習・推論は Mecari・無声化なし。**本線**）。
   教師は設定の `teacher:` で選ぶ（`{teacher}` = `runs/<teacher>`）。
-- 開始時の速度（4 本並行）: nr 10〜11 it/s、nv1 15.6 it/s、Pico echo 11〜15 it/s。
+- 利用者の決定（2026-12-17）: G2P は Mecari。本線は `*_label`。Open JTalk 版は比較用。
+- 評価: `evaluate.sh <name> --asr`（kotoba-whisper v2.0、評価文 21 文、5bit 配布形式）。
+
+| モデル | 教師 | かな CER | テキスト CER | 蒸留の最終 loss | ファイル |
+| --- | --- | ---: | ---: | ---: | ---: |
+| clear（参考、EXP-006） | — | 0.4% | 3.1% | — | 501,590 B |
+| nano | clear | 1.1% | 4.2% | 0.734 | 96,983 B |
+| pico | clear | 0.2% | 3.6% | 0.913 | 48,144 B |
+| clear_label（参考、EXP-006） | — | 0.6% | 3.3% | — | 501,590 B |
+| nano_label | clear_label | 1.5% | 3.9% | 0.734 | 96,983 B |
+| pico_label | clear_label | 3.0% | 3.9% | 0.917 | 48,144 B |
+
+- かな CER の誤りはほぼ 2 文に集中:
+  - `numbers_04`「CPUとGPUの性能を比較します。」: Nano 2 本は「シーティーユー」（p→t）、pico_label は「cq ト gu」と崩れた。
+    入力の記号列は Mecari と Open JTalk で同一（`sh i [ i p i i y u ] u ...`）なので、G2P ではなく音（破裂音 /p/ の明瞭さ）の問題。
+  - `intonation_02`「えっ、もうそんな時間なの？」: 冒頭の「えっ」が落ちる（nano_label・pico_label・nano）。
+- **21 文・2 文に集中した誤りなので、系統間の差は小さく統計的に区別できない。** 音質とアクセントは聴取で判断する。
+  比較ページ（6 本）: `artifacts/vast/compare_six/index.html`（Mac のローカル。JSUT 由来のため公開しない）。
 - 以前から、組み込み段のリスト引数（`require` の files）が展開されず、教師確認の段が必ず失敗していた。修正済み。
 
 ---

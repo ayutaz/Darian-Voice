@@ -300,7 +300,12 @@ class _Builtin:
 
         s = pipe.stages[name]
         fn = getattr(stages, s["function"])
-        params = {k: pipe.fill(v, name) if isinstance(v, str) else v for k, v in s.get("params", {}).items()}
+        def fill(v):
+            if isinstance(v, str):
+                return pipe.fill(v, name)
+            return [fill(x) for x in v] if isinstance(v, list) else v
+
+        params = {k: fill(v) for k, v in s.get("params", {}).items()}
         self.pid = os.getpid()
         try:
             fn(pipe, name, **params)

@@ -41,3 +41,18 @@ def test_missing_data_keeps_the_recorded_frontend(tmp_path):
                     log=lambda *_: None)
     pipe.execute([])
     assert json.loads((run / "frontend.json").read_text()) == recorded
+
+
+def test_builtin_list_params_are_filled(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "items.json").write_text("[]")
+    teacher = tmp_path / "runs" / "clear_label" / "mix"
+    teacher.mkdir(parents=True)
+    (teacher / "reader.pt").write_bytes(b"")
+    cfg = {"name": "x", "data": str(data), "runs": str(tmp_path / "runs"), "teacher": "clear_label",
+           "stages": [{"name": "teacher", "kind": "builtin", "function": "require",
+                       "params": {"files": ["{teacher}/mix/reader.pt", "{data}/items.json"]}}]}
+    pipe = Pipeline(cfg, log=lambda *_: None)
+    pipe.execute(["teacher"])
+    assert pipe.done("teacher")

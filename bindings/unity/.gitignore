@@ -1,0 +1,9 @@
+# dotnet build output of the console check
+tests/bin/
+tests/obj/
+# Native plugins are build outputs (and may embed non-redistributable voices)
+*.dylib
+*.bundle
+*.so
+*.dll
+*.a

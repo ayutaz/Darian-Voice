@@ -141,3 +141,14 @@ def test_band_analysis(tmp_path):
     band = s["conditions"]["reconstruction"]["band_diff_db.0-500.db"]
     assert band["n"] == 2 and band["mean"] == pytest.approx(-6.02, abs=0.05)
     assert "rel_db" in (tmp_path / "out" / "summary.md").read_text()
+
+
+def test_synth_items_select_keeps_order_and_rejects_missing():
+    import pytest
+
+    from darian_jp.experiments.synth_items import select
+
+    rows = [{"i": "a", "symbols": "^ a $"}, {"i": "b", "symbols": "^ i $"}]
+    assert [r["i"] for r in select(rows, ["b", "a"])] == ["b", "a"]
+    with pytest.raises(KeyError):
+        select(rows, ["c"])

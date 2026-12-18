@@ -99,6 +99,10 @@ bash scripts/local/fetch_mecari_web.sh                      # artifacts/web/meca
 - `g2p_parity` は、pymecari の解析結果を記録して g2p.mjs に通し、Python と同じ記号列になるかを比べる。
   2026-12-18 に評価文 21 文、境界例 16 文、Common Voice の 3,000 文で全件一致した（実測）。
   `--wasm` は WASM 版の Mecari そのものも Node で動かして比べる。
+  同じ 3,037 文で、WASM 版の Mecari（公式デモのビルド、モデル models-20261212）も Python と全件一致した（2026-12-18、実測。
+  Node 上でモデルの読み込み 1.1 秒、変換は 3,037 文で 16.2 秒）。
+- ヘッドレス Chrome の自己テスト（`#selftest`）は、`--mecari` 付きのページでは日本語 2 文を全声で合成し、有限・無音でないことも確かめる。
+  手元の HTTP 配信で、Mecari の読み込み 0.9 秒、1 文の変換 9〜15 ms（M4 Max、実測）。
 - `--notice` は見出しの下に出す HTML の断片（出所・ライセンス・使い方の制限）。省くと JSUT 用の警告が出る。
 - 公開（GitHub Pages への push など）は、利用者の明示的な承認を得てから行う（`docs/licenses.md` §6）。
 

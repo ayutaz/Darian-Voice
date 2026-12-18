@@ -10,7 +10,9 @@
   根拠は [licenses.md](licenses.md) §4.6。合成の手順は `scripts/vast/irodori/`（`texts.py`、`generate.py`）。
 - 利用者が聴いて問題なしと判断し、`python -m darian_jp.web ... --public --notice darian_jp/web/notice_irodori.html`
   で作ったページ（3 声、1,277,069 B）を `gh-pages` に push、Pages を有効にした。コミットの作者は GitHub の noreply アドレス。
-- ページを更新するときは、同じコマンドで作り直し、`gh-pages` に新しいコミットを足す（公開操作なので利用者の承認を取る）。
+- 2026-12-18: ページに日本語の文の入力欄を足した（Google Mecari の WebAssembly 版とモデルを `mecari/` に同梱、`--mecari`）。
+  Python と記号列が 3,037 文で全件一致（docs/web-japanese.md）。`gh-pages` は index.html・mecari/・LICENSE・.nojekyll。
+- ページを更新するときは、`docs/web-japanese.md` の公開用のコマンドで `artifacts/web/public/` に作り直し、`gh-pages` に新しいコミットを足す（公開操作なので利用者の承認を取る）。
 - Hugging Face にも公開した（2026-12-18、利用者の指示）: https://huggingface.co/ayousanz/darian-voice-jp
   （public、gated=manual。3 声の `.bin`/`.json`、サンプル 9 本、`demo.html`、LICENSE、モデルカード）。
   モデルカードの元は Mac の `artifacts/hf/darian-voice-jp/README.md`（git 管理外）。

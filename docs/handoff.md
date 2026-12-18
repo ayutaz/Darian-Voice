@@ -11,7 +11,13 @@
 - 利用者が聴いて問題なしと判断し、`python -m darian_jp.web ... --public --notice darian_jp/web/notice_irodori.html`
   で作ったページ（3 声、1,277,069 B）を `gh-pages` に push、Pages を有効にした。コミットの作者は GitHub の noreply アドレス。
 - ページを更新するときは、同じコマンドで作り直し、`gh-pages` に新しいコミットを足す（公開操作なので利用者の承認を取る）。
-- インスタンス上の Irodori（`/workspace/irodori`、約 8 GB）と合成コーパス（`/workspace/datasets/irodori_a`、2.8 GB）は残してある。
+- Hugging Face にも公開した（2026-12-18、利用者の指示）: https://huggingface.co/ayousanz/darian-voice-jp
+  （public、gated=manual。3 声の `.bin`/`.json`、サンプル 9 本、`demo.html`、LICENSE、モデルカード）。
+  モデルカードの元は Mac の `artifacts/hf/darian-voice-jp/README.md`（git 管理外）。
+- vast.ai インスタンス `66219555` は利用者の指示で削除した（2026-12-18）。削除前に `*_irodori` の run（チェックポイント 158 個）を
+  `artifacts/vast/runs_irodori/`、声の参照録音・文リスト・合成設定を `artifacts/irodori/corpus_a/` に取得した。
+  合成コーパスの音声（2.8 GB）は取っていない。`scripts/vast/irodori/` で約 1 時間で作り直せる。
+  JSUT 系の run のチェックポイントはインスタンスとともに消えた（配布形式の `.bin` は Mac にある）。
 
 ## 現在の状態（2026-12-17 08:00 UTC 時点）
 

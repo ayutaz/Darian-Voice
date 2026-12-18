@@ -250,3 +250,20 @@
 | JA-G | 特徴量セット phone / accent / mora / full のアブレーション | Clear-JP | `dataset.fset` を変えた設定 |
 | JA-H | CER（kotoba-whisper v2.0）と人手 MOS（比較ページのブラインドテスト） | Clear-JP | `darian_jp.evaluate --asr` |
 | JA-I | 学習入力: Open JTalk / 人手ラベル / Mecari（`clear.yaml` / `clear_label.yaml` / `clear_mecari.yaml`） | EXP-005 | 実行中（clear、clear_label） |
+
+## EXP-010 公開用の合成コーパス（Irodori-TTS v5、voice_a）で学習した Clear-JP（2026-12-18）
+
+- 目的：JSUT を使わず、公開できる条件の声を作る（ライセンスの根拠は `docs/licenses.md` §4.6）。
+- データ：Common Voice ja の CC0 文から 6,000 文（`scripts/vast/irodori/texts.py`、評価文は除外）。
+  Irodori-TTS v5-Small の Voice Design で作った架空の声 voice_a の参照録音をクローンして読ませた（`generate.py corpus`、bf16、batch 16）。
+  合成は RTX 3090 で 56 分、音声 8.35 h（RTF 0.113、実測）。prepare 後 5,800 / 100 / 100 文、8.26 h、棄却 0。
+- 学習：`configs/ja/clear_irodori.yaml`（clear.yaml と同じ段と step 数、G2P は Mecari、無声化あり）。約 55 分。
+- 結果（実測、評価文 21 文、kotoba-whisper-v2.0 による推定 CER）：
+
+| 声 | かな CER（5bit） | 文字 CER（5bit） | 正解特徴量→Vocoder の MCD |
+| --- | --- | --- | --- |
+| clear_irodori | 1.7% | 3.3% | 1.01 dB |
+| clear_label（JSUT、参考） | 0.65% | 3.3% | 0.86 dB |
+
+- 5bit 版のサイズは 501,588 B。比較ページは `artifacts/vast/compare_irodori/page/index.html`（git 管理外）。
+- 聴取の結果：未（利用者に依頼中）。

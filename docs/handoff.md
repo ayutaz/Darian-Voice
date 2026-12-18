@@ -16,6 +16,8 @@
 - Hugging Face にも公開した（2026-12-18、利用者の指示）: https://huggingface.co/ayousanz/darian-voice-jp
   （public、gated=manual。3 声の `.bin`/`.json`、サンプル 9 本、`demo.html`、LICENSE、モデルカード）。
   モデルカードの元は Mac の `artifacts/hf/darian-voice-jp/README.md`（git 管理外）。
+- `*_irodori` の学習済みチェックポイント（`.pt` 158 個、設定・指標・評価音声）も HF の `checkpoints/` に公開した（2026-12-18、利用者の指示）。
+  合成コーパスの公開は、作り直しが必要なため利用者の判断で取りやめた（作り直し用に借りた `66575259` は約 20 分で削除）。
 - vast.ai インスタンス `66219555` は利用者の指示で削除した（2026-12-18）。削除前に `*_irodori` の run（チェックポイント 158 個）を
   `artifacts/vast/runs_irodori/`、声の参照録音・文リスト・合成設定を `artifacts/irodori/corpus_a/` に取得した。
   合成コーパスの音声（2.8 GB）は取っていない。`scripts/vast/irodori/` で約 1 時間で作り直せる。

@@ -1,0 +1,12 @@
+# Nano-JP distilled from clear_irodori.yaml (synthetic Irodori-TTS corpus,
+# Common Voice CC0 sentences, Google Mecari G2P). Same data and frontend as the teacher.
+extends: nano.yaml
+name: nano_irodori
+teacher: clear_irodori
+data: ${DARIAN_IRODORI_DATA:-work/irodori_a}
+dataset:
+  corpus:
+    kind: list
+    transcript: ${DARIAN_DATASETS:-datasets}/irodori_a/transcript.txt
+    audio: ${DARIAN_DATASETS:-datasets}/irodori_a/wav
+  g2p: mecari

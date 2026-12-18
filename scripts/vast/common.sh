@@ -48,7 +48,7 @@ py() {
 config_for() {
   case "$1" in
     aligner | clear) echo "configs/ja/clear.yaml" ;;
-    clear_label | clear_mecari | nano_label | pico_label | clearx_*) echo "configs/ja/$1.yaml" ;;
+    clear_label | clear_mecari | nano_label | pico_label | clearx_* | *_irodori) echo "configs/ja/$1.yaml" ;;
     nano) echo "configs/ja/nano.yaml" ;;
     pico) echo "configs/ja/pico.yaml" ;;
     smoke) echo "configs/ja/smoke.yaml" ;;
@@ -66,7 +66,7 @@ DARIAN_ENV_VARS=(
   DARIAN_WORKSPACE DARIAN_PROJECT DARIAN_DATASETS DARIAN_DATA DARIAN_RUNS DARIAN_ARTIFACTS
   DARIAN_CACHE DARIAN_LOGS HF_HOME VAST_HOURLY_COST_USD UV_CACHE_DIR UV_LINK_MODE PIP_CACHE_DIR
   XDG_CACHE_HOME DARIAN_VENV DARIAN_PYTHON DARIAN_MONITOR_INTERVAL DARIAN_MONITOR DARIAN_DEVICE
-  DARIAN_ALIGNER_STAGE PYTHONUNBUFFERED PATH DARIAN_SMOKE_DATA DARIAN_LABEL_DATA DARIAN_MECARI_DATA
+  DARIAN_ALIGNER_STAGE PYTHONUNBUFFERED PATH DARIAN_SMOKE_DATA DARIAN_LABEL_DATA DARIAN_MECARI_DATA DARIAN_IRODORI_DATA
 )
 
 # Print "env VAR=value ..." (shell-quoted) for DARIAN_ENV_VARS followed by CMD...

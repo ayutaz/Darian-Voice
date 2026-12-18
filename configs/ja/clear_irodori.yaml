@@ -1,0 +1,15 @@
+# Clear-JP trained on a synthetic single-speaker corpus that can be published:
+# Common Voice Japanese sentences (CC0 1.0) read by a fictional voice made with
+# Irodori-TTS v5-Small (MIT, Aratako) from a Voice caption, then cloned from its
+# reference recording (scripts/vast/irodori/). No JSUT audio or labels are used.
+# G2P is Google Mecari (pymecari) for training and inference.
+# Irodori-TTS ethical restrictions apply: no impersonation of real people.
+extends: clear.yaml
+name: clear_irodori
+data: ${DARIAN_IRODORI_DATA:-work/irodori_a}
+dataset:
+  corpus:
+    kind: list
+    transcript: ${DARIAN_DATASETS:-datasets}/irodori_a/transcript.txt
+    audio: ${DARIAN_DATASETS:-datasets}/irodori_a/wav
+  g2p: mecari

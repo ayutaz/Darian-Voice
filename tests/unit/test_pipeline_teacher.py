@@ -56,3 +56,17 @@ def test_builtin_list_params_are_filled(tmp_path):
     pipe = Pipeline(cfg, log=lambda *_: None)
     pipe.execute(["teacher"])
     assert pipe.done("teacher")
+
+
+def test_irodori_configs_share_data_and_teacher():
+    from darian_jp.config import load
+
+    clear = load("configs/ja/clear_irodori.yaml")
+    for name in ("nano", "pico"):
+        cfg = load(f"configs/ja/{name}_irodori.yaml")
+        assert cfg["teacher"] == "clear_irodori"
+        assert cfg["data"] == clear["data"]
+        assert cfg["dataset"]["corpus"] == clear["dataset"]["corpus"]
+        assert cfg["dataset"]["g2p"] == "mecari"
+    assert clear["dataset"]["corpus"]["kind"] == "list"
+    assert "labels" not in clear["dataset"]

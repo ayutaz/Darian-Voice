@@ -9,7 +9,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 target="$1"
 shift
 case "$target" in
-  clear | clear_label | clear_mecari | nano | nano_label | pico | pico_label | all | aligner | clearx_*) ;;
+  clear | clear_label | clear_mecari | nano | nano_label | pico | pico_label | all | aligner | clearx_* | *_irodori) ;;
   *) die "unknown target '$target' (use clear, clear_label, clear_mecari, nano, nano_label, pico, pico_label, all or aligner)" ;;
 esac
 require_remote_project

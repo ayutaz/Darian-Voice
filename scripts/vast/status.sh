@@ -10,7 +10,7 @@ targets=()
 for arg in "$@"; do
   if [[ "$arg" == --json ]]; then json=(--json); else targets+=("$arg"); fi
 done
-((${#targets[@]})) || targets=(clear clear_label clear_mecari nano nano_label pico pico_label clearx_gta clearx_reader clearx_both smoke)
+((${#targets[@]})) || targets=(clear clear_label clear_mecari nano nano_label pico pico_label clearx_gta clearx_reader clearx_both clear_irodori nano_irodori pico_irodori smoke)
 
 require_venv
 for t in "${targets[@]}"; do

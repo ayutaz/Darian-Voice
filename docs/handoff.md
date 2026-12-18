@@ -1,6 +1,17 @@
 # 引き継ぎ
 
-最終更新: 2026-12-17。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
+最終更新: 2026-12-18。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
+公開ページは fork の `gh-pages` ブランチ（ページ・LICENSE・.nojekyll だけ）から GitHub Pages で配信: https://ayutaz.github.io/Darian-Voice/
+
+## 公開できる声（2026-12-18、利用者の承認で公開）
+
+- JSUT を使わず、Common Voice ja の CC0 文 6,000 文を Irodori-TTS v5-Small（MIT）の架空の声 voice_a に読ませた
+  合成コーパス（8.35 h）で `clear_irodori` → `nano_irodori` / `pico_irodori` を学習・評価した（EXP-010）。
+  根拠は [licenses.md](licenses.md) §4.6。合成の手順は `scripts/vast/irodori/`（`texts.py`、`generate.py`）。
+- 利用者が聴いて問題なしと判断し、`python -m darian_jp.web ... --public --notice darian_jp/web/notice_irodori.html`
+  で作ったページ（3 声、1,277,069 B）を `gh-pages` に push、Pages を有効にした。コミットの作者は GitHub の noreply アドレス。
+- ページを更新するときは、同じコマンドで作り直し、`gh-pages` に新しいコミットを足す（公開操作なので利用者の承認を取る）。
+- インスタンス上の Irodori（`/workspace/irodori`、約 8 GB）と合成コーパス（`/workspace/datasets/irodori_a`、2.8 GB）は残してある。
 
 ## 現在の状態（2026-12-17 08:00 UTC 時点）
 

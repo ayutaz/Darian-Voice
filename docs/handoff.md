@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-最終更新: 2026-12-18。ブランチ `feature/japanese-support`（ローカルのみ、push していない）。
+最終更新: 2026-12-18。ブランチ `feature/japanese-support`（2026-12-18 に fork ayutaz/Darian-Voice へ push 済み。upstream には push しない）。
 公開ページは fork の `gh-pages` ブランチ（ページ・LICENSE・.nojekyll だけ）から GitHub Pages で配信: https://ayutaz.github.io/Darian-Voice/
 
 ## 公開できる声（2026-12-18、利用者の承認で公開）

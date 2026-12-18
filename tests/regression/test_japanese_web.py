@@ -160,3 +160,36 @@ def test_publishable_rejects_jsut():
     assert not publishable({"data": "/workspace/datasets/jsut/work_label"})
     assert not publishable({"data": "x", "labels": "datasets/jsut-label/phoneme.yaml"})
     assert publishable({"data": "/workspace/datasets/irodori_a/work"})
+
+
+def test_g2p_module_matches_python_mecari():
+    """g2p.mjs turns recorded pymecari analyses into the same symbols as the Python frontend."""
+    pytest.importorskip("pymecari")
+    import shutil
+    import subprocess
+    import sys
+
+    if not shutil.which("node"):
+        pytest.skip("node not found")
+    run = subprocess.run(
+        [sys.executable, "-m", "darian_jp.web.g2p_parity"], capture_output=True, text=True, check=False
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
+
+
+def test_page_with_mecari_copies_files(voice, tmp_path):
+    pytest.importorskip("pyopenjtalk")
+    from darian_jp.web import MECARI_FILES, build_page
+
+    _, _, path = voice
+    fake = tmp_path / "mecari_src"
+    fake.mkdir()
+    for name in MECARI_FILES:
+        (fake / name).write_bytes(b"x")
+    written = build_page([path], tmp_path / "site" / "index.html", embed=True, mecari=fake)
+    assert sorted(p.name for p in written[1:]) == sorted(MECARI_FILES)
+    html = written[0].read_text(encoding="utf-8")
+    assert "function textToSymbols" in html and "async function loadMecari" in html
+    assert 'const MECARI = {"base": "mecari/"}' in html and "{{" not in html
+    plain = build_page([path], tmp_path / "plain.html", embed=True)[0].read_text(encoding="utf-8")
+    assert "const MECARI = null" in plain and "function textToSymbols" not in plain

@@ -1,5 +1,5 @@
 """python -m darian_jp.web voice.bin [voice.bin ...] [out.html] [--embed] [--wasm-only]
-    [--title T] [--notice notice.html] [--public]
+    [--title T] [--notice notice.html] [--public] [--mecari DIR]
 
 ``--public`` is for a page meant to be published: it requires ``--notice`` and refuses
 voices whose training data is JSUT (non-commercial research only).
@@ -34,6 +34,11 @@ def main():
     p.add_argument("--title", default="Darian Japanese (WebAssembly)")
     p.add_argument("--notice", type=Path, help="HTML fragment with the license and data source.")
     p.add_argument(
+        "--mecari",
+        type=Path,
+        help="Folder from scripts/local/fetch_mecari_web.sh: adds Japanese text input.",
+    )
+    p.add_argument(
         "--public", action="store_true", help="Refuse JSUT-trained voices; require --notice."
     )
     a = p.parse_args()
@@ -59,7 +64,7 @@ def main():
         written = [out]
     else:
         notice = a.notice.read_text(encoding="utf-8") if a.notice else None
-        written = build_page(paths, out, embed=a.embed, title=a.title, notice=notice)
+        written = build_page(paths, out, embed=a.embed, title=a.title, notice=notice, mecari=a.mecari)
     for f in written:
         print(f"{f}\t{f.stat().st_size} bytes")
 

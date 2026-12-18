@@ -33,7 +33,7 @@
 <body>
 <main>
   <h1>Darian 日本語音声（WebAssembly）</h1>
-  <div class="note">入力は韻律記号列（音素とアクセント記号）。テキストからの変換（G2P）はブラウザでは行わない。評価文はビルド時に声の前処理で記号列に変換して埋め込んである。</div>
+  <div class="note" id="inputnote">入力は韻律記号列（音素とアクセント記号）。テキストからの変換（G2P）はブラウザでは行わない。評価文はビルド時に声の前処理で記号列に変換して埋め込んである。</div>
   {{NOTICE}}
 
   <div class="panel row">
@@ -42,6 +42,15 @@
     <span><label for="pause">ポーズ (0–4)</label><br><input id="pause" type="number" min="0" max="4" step="0.1" value="1"></span>
     <span><label for="seed">シード</label><br><input id="seed" type="number" min="0" step="1" value=""></span>
     <span id="info" class="note"></span>
+  </div>
+
+  <div class="panel" id="textpanel" hidden>
+    <label for="text">日本語の文（Google Mecari でブラウザ内で読みとアクセントを予測してから合成。初回はモデル約 25 MB を読み込む）</label>
+    <textarea id="text" spellcheck="false">こんにちは、今日はいい天気ですね。</textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="read">読み上げる</button>
+      <span id="g2pstatus" class="note"></span>
+    </div>
   </div>
 
   <div class="panel">
@@ -65,7 +74,10 @@
 <script type="module">
 {{ENGINE}}
 
+{{G2P}}
+
 const VOICES = {{VOICES}};
+const MECARI = {{MECARI}};
 const $ = (id) => document.getElementById(id);
 const engines = new Map();
 let audioContext = null, lastUrl = null;
@@ -183,6 +195,37 @@ function showVoice() {
 VOICES.forEach((v, i) => $("voice").append(new Option(v.name, i)));
 $("voice").onchange = showVoice;
 $("speak").onclick = () => speak($("symbols").value);
+
+// Text input: Google Mecari (WebAssembly) predicts readings and accents, then
+// g2p.mjs writes the same prosody symbols as the Python frontend.
+let mecari = null;
+async function readText() {
+  const g = $("g2pstatus");
+  try {
+    if (!mecari) {
+      g.textContent = "Mecari を読み込み中…";
+      mecari = loadMecari({
+        base: MECARI.base,
+        onProgress: (done, total) => (g.textContent = `Mecari のモデルを読み込み中… ${(done / 1048576).toFixed(1)}${total ? " / " + (total / 1048576).toFixed(1) : ""} MB`),
+      });
+    }
+    const m = await mecari;
+    const v = VOICES[Number($("voice").value)];
+    const r = textToSymbols($("text").value, m.analyze, { devoice: v.devoice });
+    g.textContent = r.removed.length ? `読めない文字を除いた: ${r.removed.join("")}` : "";
+    $("symbols").value = r.symbols;
+    await speak(r.symbols, "text");
+  } catch (e) {
+    mecari = mecari && (await mecari.catch(() => null)) ? mecari : null;
+    g.textContent = e.message;
+    g.className = "error";
+  }
+}
+if (MECARI) {
+  $("textpanel").hidden = false;
+  $("inputnote").textContent = "日本語の文を入れると、ブラウザ内の Google Mecari で読みとアクセントを予測し、韻律記号列（音素とアクセント記号）にしてから合成する。記号列を直接入れて合成することもできる。";
+  $("read").onclick = readText;
+}
 $("bench").onclick = () => bench().catch((e) => status(e.message, true));
 showVoice();
 

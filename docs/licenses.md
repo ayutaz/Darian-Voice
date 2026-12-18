@@ -76,9 +76,10 @@ Darian-Voice-jp に関わるコード、重み、辞書、コーパス、評価�
 | --- | --- | --- |
 | pymecari 0.1.0（Python バインディング、`libmecari_capi` を同梱） | Apache-2.0（`pymecari-0.1.0.dist-info/licenses/LICENSE`） | `ja` extra の依存。再配布はしていない |
 | Mecari 本体（Copyright Google LLC） | Apache-2.0（pymecari の METADATA による） | 同上 |
-| Mecari のモデル（`models-20261212`、15〜26 MB） | Apache-2.0（pymecari の METADATA による。**一次資料の google/mecari のリリースは未確認**） | 初回の解析時に実行時に取得し、`~/.cache/pymecari` に置く。リポジトリにも声のファイルにも含めない |
+| Mecari のモデル（`models-20261212`、15〜26 MB） | Apache-2.0（google/mecari のリリース本文と README の License 節で確認、2026-12-18） | Python では初回の解析時に取得し `~/.cache/pymecari` に置く。リポジトリにも声のファイルにも含めない |
+| Mecari の WebAssembly 版（`mecari_wasm_wrapper.{js,wasm}`、google.github.io/mecari の公式デモのビルド） | Apache-2.0（リポジトリの LICENSE。NOTICE ファイルは無い） | 公開ページの日本語入力用に、`mecari_prons_pitch.bin.xz` と LICENSE とともに `mecari/` に同梱して配布する（`scripts/local/fetch_mecari_web.sh` が SHA-256 を照合） |
 
-- 配布物（声のファイル・WASM・ESP32 のビルド）に Mecari のモデルを同梱する場合は、その前に google/mecari のリリースのライセンスと NOTICE を一次資料で確かめる。
+- 配布物に Mecari を同梱するときは、google/mecari の LICENSE（Apache-2.0）を一緒に置く。公開ページでは `mecari/LICENSE` として同梱している。
 - jsut-label（学習入力の人手ラベル）は CC-BY-SA 4.0。`prepare_dataset.sh` が固定したコミットから取得する。
 
 ## 3. Python の依存ライブラリ

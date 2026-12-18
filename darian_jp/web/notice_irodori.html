@@ -4,7 +4,7 @@
   <a href="https://huggingface.co/Aratako/Irodori-TTS-v5-Small">Irodori-TTS v5-Small</a>（MIT, Copyright (c) 2026 Aratako）の Voice Design で作った架空の声に読ませた約 8.3 時間の音声です。
   学習に JSUT などの録音コーパスは使っていません。</p>
   <p><b>ライセンス</b>：コードと重みは MIT（Darian の元の著作権表示 Copyright (c) 2026 Austin Way を含む）。
-  評価文の記号列はビルド時に Google Mecari（<a href="https://github.com/ayutaz/pymecari">pymecari</a>、Apache-2.0）で作り、このページには G2P のモデルを含めていません。</p>
+  日本語の文の読みとアクセントは、<a href="https://github.com/google/mecari">Google Mecari</a> の WebAssembly 版とモデル <code>mecari_prons_pitch</code>（models-20261212、Apache-2.0、<a href="mecari/LICENSE">LICENSE</a>）でブラウザ内で予測しています。記号列への変換は <a href="https://github.com/ayutaz/pymecari">pymecari</a>（Apache-2.0）の処理を JavaScript に移したものです。</p>
   <p><b>使い方の制限</b>：Irodori-TTS の倫理上の制限を引き継ぎます。実在の人へのなりすまし、本人の同意のない声の再現、人を欺く目的の合成音声には使わないでください。</p>
   <p><b>残るリスク</b>：Irodori-TTS の学習に使われたコーパスの名前は公開されていません。その条件が合成音声に及ぶかどうかは確かめられていません。</p>
 </div>

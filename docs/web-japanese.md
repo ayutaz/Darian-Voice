@@ -84,11 +84,21 @@ node darian_jp/web/headless.mjs artifacts/web/darian-ja-label.html
 
 ```sh
 M=artifacts/vast/artifacts
-.venv/bin/python -m darian_jp.web $M/{clear,nano,pico}_irodori/models/*-jp.bin artifacts/web/darian-ja-public.html \
-  --embed --public --notice darian_jp/web/notice_irodori.html --title "Darian 日本語音声（WebAssembly）"
+bash scripts/local/fetch_mecari_web.sh                      # artifacts/web/mecari（WASM 3.9 MB とモデル 25 MB）
+.venv/bin/python -m darian_jp.web $M/{pico,nano,clear}_irodori/models/*-jp.bin artifacts/web/public/index.html \
+  --embed --public --notice darian_jp/web/notice_irodori.html --title "Darian 日本語音声（WebAssembly）" \
+  --mecari artifacts/web/mecari
+.venv/bin/python -m darian_jp.web.g2p_parity --texts TEXTS --limit 3000 [--wasm artifacts/web/mecari]
 ```
 
 - `--public` は、サイドカーの `data` か `labels` に JSUT を含む声を拒否し、`--notice` を必須にする。
+- `--mecari` を付けると、日本語の文の入力欄が出る。Google Mecari の WebAssembly 版（`mecari/` に同梱、初回にモデル約 25 MB を取得）で
+  読みとアクセントを予測し、`darian_jp/web/g2p.mjs`（Python の `normalize`・`g2p(backend="mecari")`・pymecari の
+  `to_prosody_symbols(style="espnet", devoice=True, extended=True)` を移したもの）で記号列にしてから合成する。
+  `mecari/` があるので `--embed` でもファイルは 1 つにならない。file:// では WASM を取得できないので HTTP で配信する。
+- `g2p_parity` は、pymecari の解析結果を記録して g2p.mjs に通し、Python と同じ記号列になるかを比べる。
+  2026-12-18 に評価文 21 文、境界例 16 文、Common Voice の 3,000 文で全件一致した（実測）。
+  `--wasm` は WASM 版の Mecari そのものも Node で動かして比べる。
 - `--notice` は見出しの下に出す HTML の断片（出所・ライセンス・使い方の制限）。省くと JSUT 用の警告が出る。
 - 公開（GitHub Pages への push など）は、利用者の明示的な承認を得てから行う（`docs/licenses.md` §6）。
 

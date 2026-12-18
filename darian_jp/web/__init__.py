@@ -17,6 +17,7 @@ fixed evaluation sentences with the voice's own frontend at build time.
 import base64
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -149,11 +150,28 @@ RESTRICTED_NOTICE = (
 )
 
 
-def build_page(models, out, embed=False, title="Darian Japanese (WebAssembly)", notice=None):
+MECARI_FILES = (
+    "mecari_wasm_wrapper.js",
+    "mecari_wasm_wrapper.wasm",
+    "mecari_prons_pitch.bin.xz",
+    "LICENSE",
+)
+
+
+def inline_module(path):
+    """An ES module's text without ``export`` keywords, for one inline <script type=module>."""
+    return re.sub(r"^export ", "", Path(path).read_text(encoding="utf-8"), flags=re.MULTILINE)
+
+
+def build_page(
+    models, out, embed=False, title="Darian Japanese (WebAssembly)", notice=None, mecari=None
+):
     """Write the demo page. Without ``embed`` each voice is a ``.wasm`` beside the page.
 
     ``notice`` is an HTML fragment shown under the heading (license and data source);
     the default warns that JSUT-trained voices must not be published.
+    ``mecari`` is a folder from scripts/local/fetch_mecari_web.sh: its files are copied to
+    ``<out dir>/mecari/`` and the page gets a Japanese text input (Google Mecari in the browser).
     """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -169,6 +187,16 @@ def build_page(models, out, embed=False, title="Darian Japanese (WebAssembly)", 
     page = (HERE / "page.html").read_text(encoding="utf-8")
     bundle = json.dumps(voices, ensure_ascii=False).replace("</", "<\\/")
     page = page.replace("{{TITLE}}", title).replace("{{NOTICE}}", notice or RESTRICTED_NOTICE)
+    g2p = inline_module(HERE / "g2p.mjs") + "\n" + inline_module(HERE / "mecari.mjs") if mecari else ""
+    page = page.replace("{{G2P}}", g2p).replace(
+        "{{MECARI}}", json.dumps({"base": "mecari/"} if mecari else None)
+    )
     page = page.replace("{{ENGINE}}", engine).replace("{{VOICES}}", bundle)
     out.write_text(page, encoding="utf-8")
+    if mecari:
+        folder = out.parent / "mecari"
+        folder.mkdir(exist_ok=True)
+        for name in MECARI_FILES:
+            shutil.copyfile(Path(mecari) / name, folder / name)
+            files.append(folder / name)
     return [out, *files]

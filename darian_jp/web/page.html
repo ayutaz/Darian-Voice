@@ -239,9 +239,29 @@ if (location.hash === "#selftest") {
       showVoice();
       out.push(await bench());
     }
+    const extra = [];
+    if (MECARI) {
+      // Text input: Mecari in the browser, then every voice reads two sentences.
+      const t0 = performance.now();
+      const m = await loadMecari({ base: MECARI.base });
+      const loadMs = performance.now() - t0;
+      for (const text of ["こんにちは、今日はいい天気ですね。", "明日の会議は午後3時からです。駅までの道を教えていただけますか？"]) {
+        const t1 = performance.now();
+        const symbols = textToSymbols(text, m.analyze).symbols;
+        const g2pMs = performance.now() - t1;
+        for (let i = 0; i < VOICES.length; i++) {
+          const engine = await engineFor(i);
+          const r = engine.synthesize(textToSymbols(text, m.analyze, { devoice: VOICES[i].devoice }).symbols, options(engine));
+          let peak = 0;
+          for (const a of r.audio) peak = Math.max(peak, Math.abs(a));
+          extra.push({ voice: VOICES[i].name, text, symbols, mecari_load_ms: loadMs, g2p_ms: g2pMs,
+                       seconds: r.audio.length / RATE, peak, finite: r.audio.every(Number.isFinite) });
+        }
+      }
+    }
     const pre = document.createElement("pre");
     pre.id = "selftest";
-    pre.textContent = JSON.stringify(out.map((o) => o.summary).concat([{ all_finite: out.every((o) => o.results.every((r) => r.finite && r.peak > 0)) }]));
+    pre.textContent = JSON.stringify(out.map((o) => o.summary).concat(extra, [{ all_finite: out.every((o) => o.results.every((r) => r.finite && r.peak > 0)) && extra.every((r) => r.finite && r.peak > 0) }]));
     document.body.append(pre);
   })().catch((e) => {
     const pre = document.createElement("pre");

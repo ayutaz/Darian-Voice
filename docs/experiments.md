@@ -266,4 +266,15 @@
 | clear_label（JSUT、参考） | 0.65% | 3.3% | 0.86 dB |
 
 - 5bit 版のサイズは 501,588 B。比較ページは `artifacts/vast/compare_irodori/page/index.html`（git 管理外）。
-- 聴取の結果：未（利用者に依頼中）。
+- 聴取の結果（clear_irodori）：利用者「問題ないです」（2026-12-18）。
+- Nano / Pico（`nano_irodori.yaml`、`pico_irodori.yaml`、教師 clear_irodori、同時に学習して約 50 分）：
+
+| 声 | サイズ（5bit） | かな CER | 文字 CER | ブラウザでの実時間倍率（M4 Max、ヘッドレス Chrome 159、1 回） |
+| --- | --- | --- | --- | --- |
+| clear_irodori | 501,588 B | 1.7% | 3.3% | 228 |
+| nano_irodori | 96,981 B | 1.1% | 3.3% | 368 |
+| pico_irodori | 48,142 B | 0.65% | 3.1% | 434 |
+
+- 公開用ページ：`python -m darian_jp.web ... --public --notice darian_jp/web/notice_irodori.html`（`docs/web-japanese.md`）。
+  出力 `artifacts/web/darian-ja-public.html`（1,277,069 B）、3 声 × 21 文が有限・無音でないことをヘッドレスで確認。
+  聴き比べは `artifacts/vast/compare_irodori3/page/index.html`（git 管理外）。

@@ -18,7 +18,8 @@ Darian-Voice-jp に関わるコード、重み、辞書、コーパス、評価�
 2. **英語版の重み**（`darian/weights/*.bin`、`.lex` の発音モデル）は MIT。`.lex` の辞書の見出しには CMUdict のライセンスがかかる。
 3. **日本語のフロントエンド**（pyopenjtalk-plus、Open JTalk、NAIST-JDIC 系の辞書）は、いずれも MIT または BSD 系で、商用でも使える。再配布するときは著作権表示が要る。
 4. **JSUT / JVS の音声で学習した重みは、MIT としても商用としても公開しない。** コーパスの規約は研究・非商用・個人利用に限っており、学習済みモデルの公開については何も書いていない。公開や商用利用には、権利者（東京大学 TLO／高道 慎之介 氏）の許諾が要る。
-5. 現在の日本語パイプラインは JSUT basic5000 だけを使う（configs/ja/jsut.yaml:7-10）。**したがって、このリポジトリで作る日本語の声（Clear-JP、Nano-JP、Pico-JP）は、どれも公開できないものとして扱う。**
+5. JSUT basic5000 で学習した声（`clear`、`clear_label`、`clear_mecari` と、その Nano・Pico）は、**どれも公開できないものとして扱う。**
+6. **公開を目指す声は `*_irodori`**（2026-12-18 から）。Common Voice の日本語の文（CC0 1.0）を、Irodori-TTS v5-Small（MIT）で作った架空の声に読ませた合成コーパスだけで学習する。JSUT の音声もラベルも使わない。詳しくは §4.6。公開する前に §6 のチェックリストを通し、利用者の明示的な承認を得る。
 
 ---
 
@@ -153,6 +154,21 @@ Darian-Voice-jp に関わるコード、重み、辞書、コーパス、評価�
 - <https://tyc.rei-yumesaki.net/material/corpus/>。個人・法人、商用・非商用を問わず使える。
 - 声を出せるモデルを公開すると「ソフトウェア」扱いになり、クレジットの書式、出力の禁止用途、規約を守らせる義務の伝達が要る。
 - **このコーパスで学習した重みは MIT では配れない**（sanoTTS-jp が重みのライセンスを `LICENSE-MODEL.md` に分けた理由）。
+
+### 4.6 Irodori-TTS v5 による合成コーパス（`*_irodori`、公開候補）
+
+| 対象 | ライセンス・条件 | 確かめ方 |
+| --- | --- | --- |
+| 文：Common Voice `server/data/ja/sentence-collector.txt`・`yumie-text-1.txt`（コミット `b10152c6`、sha256 は `scripts/vast/irodori/texts.py` に固定） | CC0 1.0（`server/data/LICENSE`） | 確認済み（取得した LICENSE ファイル） |
+| 合成モデル：`Aratako/Irodori-TTS-v5-Small`（コード `Aratako/Irodori-TTS` cb48bd8） | MIT（Copyright (c) 2026 Aratako）。モデルカードに倫理上の制限：実在の人のなりすまし・同意のないクローン、欺く目的の合成音声を禁じる | LICENSE ファイルと Hugging Face のメタデータで確認済み。制限は配布ページで確認 |
+| コーデック：`Aratako/Semantic-DACVAE-Japanese-32dim` | MIT | Hugging Face のメタデータで確認 |
+| テキストエンコーダ：`sbintuitions/modernbert-ja-310m` | MIT | Hugging Face のメタデータで確認 |
+
+- 声：Voice Design（説明文だけ）で作った架空の声 `voice_a`（「落ち着いた明るさのある 20 代の女性の声。はっきりとした発音で、聞き取りやすいナレーター風の話し方。」）。実在の人の音声は参照していない。その参照録音を使ったクローンで全文の声をそろえた（2026-12-18、利用者が 3 候補から選んだ）。
+- Irodori の出力には SilentCipher の電子透かしが入る。24 kHz への変換で残るかどうかは確かめていない。
+- Irodori の出力を学習に使うことを禁じる記述は、モデルカードにも LICENSE にも無い（配布ページで確認）。
+- **残るリスク**：Irodori の学習に使ったコーパスの名前は公開されていない（JSUT と JVS は含まないと明記されている）。その学習データの条件が、合成音声やそれで学習した声に及ぶかどうかは確かめられない。
+- 公開するときは、モデルカードに次を書く：合成音声で学習した声であること、文と合成モデルの出所とライセンス、Irodori の倫理上の制限を引き継ぐこと、上の残るリスク。
 
 ---
 

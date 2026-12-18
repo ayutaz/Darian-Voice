@@ -148,3 +148,15 @@ def test_page(voice, tmp_path):
     split = build_page([path], tmp_path / "split.html")
     assert [p.name for p in split] == ["split.html", "split.tiny-ja.wasm"]
     assert split[1].read_bytes()[:4] == b"\0asm"
+    assert "JSUT で学習した声は非商用" in html
+    custom = build_page([path], tmp_path / "pub.html", embed=True, notice='<div id="lic">CC0</div>')
+    text = custom[0].read_text(encoding="utf-8")
+    assert '<div id="lic">CC0</div>' in text and "JSUT で学習した声は非商用" not in text
+
+
+def test_publishable_rejects_jsut():
+    from darian_jp.web.__main__ import publishable
+
+    assert not publishable({"data": "/workspace/datasets/jsut/work_label"})
+    assert not publishable({"data": "x", "labels": "datasets/jsut-label/phoneme.yaml"})
+    assert publishable({"data": "/workspace/datasets/irodori_a/work"})

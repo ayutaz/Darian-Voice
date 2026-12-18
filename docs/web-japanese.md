@@ -80,6 +80,18 @@ node darian_jp/web/cli.mjs artifacts/web/pico-jp.wasm --dump-frames --phonemes "
 node darian_jp/web/headless.mjs artifacts/web/darian-ja-label.html
 ```
 
+### 公開用のページ（`*_irodori` の声だけ）
+
+```sh
+M=artifacts/vast/artifacts
+.venv/bin/python -m darian_jp.web $M/{clear,nano,pico}_irodori/models/*-jp.bin artifacts/web/darian-ja-public.html \
+  --embed --public --notice darian_jp/web/notice_irodori.html --title "Darian 日本語音声（WebAssembly）"
+```
+
+- `--public` は、サイドカーの `data` か `labels` に JSUT を含む声を拒否し、`--notice` を必須にする。
+- `--notice` は見出しの下に出す HTML の断片（出所・ライセンス・使い方の制限）。省くと JSUT 用の警告が出る。
+- 公開（GitHub Pages への push など）は、利用者の明示的な承認を得てから行う（`docs/licenses.md` §6）。
+
 - 出力先を省くと `artifacts/web/darian-ja.html` になる。既存のファイルは `--force` が無ければ上書きしない。
 - clang は `$WASM_CXX`、`/opt/homebrew/opt/llvm/bin/clang++`、`clang++` の順に探し、wasm32 の target を持つものを使う。Apple clang は wasm32 を持たない。`wasm-ld` は PATH から使う（Homebrew の `lld`）。
 - ページの内容は次のとおり。

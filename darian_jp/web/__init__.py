@@ -143,8 +143,18 @@ def voice_entry(model, wasm_name=None, embed=True, sentences=True):
     return entry, wasm
 
 
-def build_page(models, out, embed=False, title="Darian Japanese (WebAssembly)"):
-    """Write the demo page. Without ``embed`` each voice is a ``.wasm`` beside the page."""
+RESTRICTED_NOTICE = (
+    '<div class="warn">JSUT で学習した声は非商用の研究用途に限る。'
+    "このページと埋め込まれた声を公開・再配布しない。</div>"
+)
+
+
+def build_page(models, out, embed=False, title="Darian Japanese (WebAssembly)", notice=None):
+    """Write the demo page. Without ``embed`` each voice is a ``.wasm`` beside the page.
+
+    ``notice`` is an HTML fragment shown under the heading (license and data source);
+    the default warns that JSUT-trained voices must not be published.
+    """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     voices, files = [], []
@@ -158,6 +168,7 @@ def build_page(models, out, embed=False, title="Darian Japanese (WebAssembly)"):
     engine = (HERE / "engine.mjs").read_text(encoding="utf-8").replace("export ", "")
     page = (HERE / "page.html").read_text(encoding="utf-8")
     bundle = json.dumps(voices, ensure_ascii=False).replace("</", "<\\/")
-    page = page.replace("{{TITLE}}", title).replace("{{ENGINE}}", engine).replace("{{VOICES}}", bundle)
+    page = page.replace("{{TITLE}}", title).replace("{{NOTICE}}", notice or RESTRICTED_NOTICE)
+    page = page.replace("{{ENGINE}}", engine).replace("{{VOICES}}", bundle)
     out.write_text(page, encoding="utf-8")
     return [out, *files]
